@@ -1,0 +1,101 @@
+import path from 'node:path';
+import { app, BrowserWindow, session } from 'electron';
+import { DatabaseManager } from './db/databaseManager';
+import { registerIpcHandlers } from './ipc/handlers';
+
+let dbManager: DatabaseManager | null = null;
+let blockedExternalRequests = 0;
+
+function isAllowedOfflineUrl(url: string): boolean {
+  return (
+    url.startsWith('file://') ||
+    url.startsWith('data:') ||
+    url.startsWith('blob:') ||
+    url.startsWith('devtools://')
+  );
+}
+
+function installOfflineGuards(): void {
+  session.defaultSession.webRequest.onBeforeRequest((details, callback) => {
+    if (isAllowedOfflineUrl(details.url)) {
+      callback({});
+      return;
+    }
+    blockedExternalRequests += 1;
+    callback({ cancel: true });
+  });
+
+  session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
+    callback({
+      responseHeaders: {
+        ...details.responseHeaders,
+        'Content-Security-Policy': [
+          "default-src 'self' data:; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'self';",
+        ],
+      },
+    });
+  });
+}
+
+function createWindow(): BrowserWindow {
+  const win = new BrowserWindow({
+    width: 1360,
+    height: 860,
+    minWidth: 960,
+    minHeight: 640,
+    backgroundColor: '#0D0B0A',
+    title: 'MURAIKO',
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      webSecurity: true,
+      allowRunningInsecureContent: false,
+    },
+  });
+
+  const rendererPath = path.join(__dirname, '..', '..', 'dist', 'index.html');
+  const allowedOriginFilePrefix = `file://${path.resolve(path.dirname(rendererPath)).replace(/\\/g, '/')}`;
+
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', (event, targetUrl) => {
+    const normalized = targetUrl.replace(/\\/g, '/').toLowerCase();
+    if (!normalized.startsWith(allowedOriginFilePrefix.toLowerCase())) {
+      event.preventDefault();
+    }
+  });
+
+  void win.loadFile(rendererPath);
+  return win;
+}
+
+app.whenReady().then(() => {
+  app.setName('MURAIKO');
+  installOfflineGuards();
+
+  // Default to isolated personal DB in %APPDATA%\MURAIKO\
+  // Users can explicitly switch to Demo mode from the TopNav pill.
+  dbManager = new DatabaseManager(app.getPath('userData'), 'personal');
+  registerIpcHandlers(dbManager, () => blockedExternalRequests);
+
+  createWindow();
+
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) {
+      createWindow();
+    }
+  });
+});
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') {
+    app.quit();
+  }
+});
+
+app.on('before-quit', () => {
+  dbManager?.closeAll();
+  dbManager = null;
+});

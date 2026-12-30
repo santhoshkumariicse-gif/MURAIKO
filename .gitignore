@@ -1,0 +1,29 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+dist-electron/
+release/
+build/
+
+# Android / Capacitor (future Phase 8)
+android/app/build/
+android/.gradle/
+android/local.properties
+
+# Local databases & test artifacts
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+coverage/
+playwright-report/
+test-results/
+
+# OS / IDE / Env
+.DS_Store
+Thumbs.db
+.env
+.env.*
+*.log
