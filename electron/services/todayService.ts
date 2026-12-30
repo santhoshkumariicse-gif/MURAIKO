@@ -2,18 +2,26 @@ import type {
   AppSettings,
   GoalRecord,
   HabitRecord,
+  PeekDayBar,
   ScheduleEvent,
   TaskRecord,
   TodaySnapshot,
 } from '../../shared/types';
-import { getCalendarWeek, getMonthPrefix, getRollingSevenDays, nowLocalTimestamp } from '../../shared/dates';
+import {
+  getCalendarWeek,
+  getMonthPrefix,
+  getRollingSevenDays,
+  nowLocalTimestamp,
+} from '../../shared/dates';
 import { computeDayPlan, computeLifeScore, getInitials } from '../../shared/domain/calculations';
+import { computeFreeTimeSlots } from '../../shared/domain/freeTime';
 import type { DatabaseManager } from '../db/databaseManager';
 
 const DEFAULT_SETTINGS: AppSettings = {
   userName: '',
   userInitials: 'ME',
   theme: 'dark',
+  language: 'en',
   waterGoalGlasses: 8,
   sleepGoalHours: 8,
   moveGoalMinutes: 30,
@@ -39,6 +47,7 @@ export function getSettings(dbManager: DatabaseManager): AppSettings {
     userName: parseSetting(map.get('userName'), DEFAULT_SETTINGS.userName),
     userInitials: parseSetting(map.get('userInitials'), DEFAULT_SETTINGS.userInitials),
     theme: parseSetting(map.get('theme'), DEFAULT_SETTINGS.theme),
+    language: parseSetting(map.get('language'), DEFAULT_SETTINGS.language),
     waterGoalGlasses: parseSetting(map.get('waterGoalGlasses'), DEFAULT_SETTINGS.waterGoalGlasses),
     sleepGoalHours: parseSetting(map.get('sleepGoalHours'), DEFAULT_SETTINGS.sleepGoalHours),
     moveGoalMinutes: parseSetting(map.get('moveGoalMinutes'), DEFAULT_SETTINGS.moveGoalMinutes),
@@ -75,7 +84,7 @@ export function updateSettings(
   return getSettings(dbManager);
 }
 
-interface RawTask {
+export interface RawTask {
   id: string;
   title: string;
   notes: string;
@@ -91,7 +100,7 @@ interface RawTask {
   sort_order: number;
 }
 
-function mapTask(r: RawTask): TaskRecord {
+export function mapTask(r: RawTask): TaskRecord {
   return {
     id: r.id,
     title: r.title,
@@ -124,10 +133,13 @@ export function getTodaySnapshot(dbManager: DatabaseManager, date: string): Toda
   const open = allTodayTasks.filter((t) => !t.completed);
   const done = allTodayTasks.filter((t) => t.completed);
 
-  const overdueRow = driver.get<{ cnt: number }>(
-    'SELECT COUNT(*) AS cnt FROM tasks WHERE completed = 0 AND due_date IS NOT NULL AND due_date < ?',
+  const overdueRows = driver.all<RawTask>(
+    `SELECT * FROM tasks
+     WHERE completed = 0 AND due_date IS NOT NULL AND due_date < ?
+     ORDER BY due_date ASC, sort_order ASC`,
     [date],
   );
+  const overdue = overdueRows.map(mapTask);
 
   const habitRows = driver.all<{
     id: string;
@@ -275,6 +287,8 @@ export function getTodaySnapshot(dbManager: DatabaseManager, date: string): Toda
     taskId: e.task_id,
   }));
 
+  const freeTimeSlots = computeFreeTimeSlots(events);
+
   const weekEventDates = driver
     .all<{ event_date: string }>(
       'SELECT DISTINCT event_date FROM schedule_events WHERE event_date >= ? AND event_date <= ?',
@@ -299,13 +313,48 @@ export function getTodaySnapshot(dbManager: DatabaseManager, date: string): Toda
     sleepGoalHours: settings.sleepGoalHours,
   });
 
-  // 7-day rolling peek stats
-  const weekHabitDone = habitLogRows.filter((r) => r.completed === 1).length;
-  const weekHabitTotal = habitRows.length * 7;
+  // 7-day rolling completion bars (habits + tasks scheduled per day)
+  const rollingTaskStats = driver.all<{
+    scheduled_date: string;
+    total: number;
+    done: number;
+  }>(
+    `SELECT scheduled_date,
+            COUNT(*) AS total,
+            SUM(CASE WHEN completed = 1 THEN 1 ELSE 0 END) AS done
+     FROM tasks
+     WHERE scheduled_date >= ? AND scheduled_date <= ?
+     GROUP BY scheduled_date`,
+    [rollingDays[0], rollingDays[6]],
+  );
+  const taskStatMap = new Map(rollingTaskStats.map((r) => [r.scheduled_date, r]));
 
-  const journalRow = driver.get<{ cnt: number; title: string | null }>(
-    'SELECT COUNT(*) AS cnt, MAX(title) AS title FROM journal_entries WHERE entry_date = ?',
-    [date],
+  let weekDone = 0;
+  let weekTotal = 0;
+  const peekDays: PeekDayBar[] = rollingDays.map((d) => {
+    const hDone = habitRows.filter((h) => logIndex.get(`${h.id}::${d}`)?.completed).length;
+    const hTotal = habitRows.length;
+    const tStat = taskStatMap.get(d);
+    const tDone = tStat?.done ?? 0;
+    const tTotal = tStat?.total ?? 0;
+    const combinedDone = hDone + tDone;
+    const combinedTotal = hTotal + tTotal;
+    weekDone += combinedDone;
+    weekTotal += combinedTotal;
+    return {
+      date: d,
+      done: combinedDone,
+      total: combinedTotal,
+      percent: combinedTotal > 0 ? Math.round((combinedDone / combinedTotal) * 100) : 0,
+    };
+  });
+
+  const journalRow = driver.get<{ cnt: number; title: string | null; body: string | null }>(
+    `SELECT COUNT(*) AS cnt,
+            (SELECT title FROM journal_entries WHERE entry_date = ? ORDER BY created_at DESC LIMIT 1) AS title,
+            (SELECT body FROM journal_entries WHERE entry_date = ? ORDER BY created_at DESC LIMIT 1) AS body
+     FROM journal_entries WHERE entry_date = ?`,
+    [date, date, date],
   );
 
   const balanceRow = driver.get<{ net: number | null }>(
@@ -324,7 +373,8 @@ export function getTodaySnapshot(dbManager: DatabaseManager, date: string): Toda
     tasks: {
       open,
       done,
-      overdueCount: overdueRow?.cnt ?? 0,
+      overdue,
+      overdueCount: overdue.length,
     },
     habits,
     habitsDoneToday,
@@ -332,13 +382,17 @@ export function getTodaySnapshot(dbManager: DatabaseManager, date: string): Toda
     sleepHistory,
     goals,
     events,
+    freeTimeSlots,
     weekDates,
     eventDatesInWeek: weekEventDates,
     peek: {
-      weekDone: weekHabitDone,
-      weekTotal: weekHabitTotal,
+      weekStart: rollingDays[0],
+      weekEnd: rollingDays[6],
+      weekDone,
+      weekTotal,
+      days: peekDays,
       journalEntriesToday: journalRow?.cnt ?? 0,
-      latestJournalTitle: journalRow?.title ?? '',
+      latestJournalTitle: journalRow?.title || journalRow?.body?.slice(0, 60) || '',
       monthlyBalanceCents: balanceRow?.net ?? 0,
     },
   };

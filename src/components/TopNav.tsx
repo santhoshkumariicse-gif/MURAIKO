@@ -9,35 +9,42 @@ import {
   Settings,
   Sun,
 } from 'lucide-react';
-import type { RouteId, ThemeMode, WorkspaceMode } from '@shared/types';
+import type { LanguageMode, RouteId, ThemeMode, WorkspaceMode } from '@shared/types';
+import { translate } from '@/i18n/translations';
 import { BrandMark } from './BrandMark';
 
-export const NAV_ITEMS: Array<{ id: RouteId; label: string; icon: typeof Sun }> = [
-  { id: 'today', label: 'Today', icon: Sun },
-  { id: 'calendar', label: 'Calendar', icon: Calendar },
-  { id: 'tasks', label: 'Tasks', icon: CheckSquare },
-  { id: 'insights', label: 'Insights', icon: BarChart3 },
-  { id: 'more', label: 'More', icon: LayoutGrid },
+export const NAV_ITEMS: Array<{ id: RouteId; labelKey: string; icon: typeof Sun }> = [
+  { id: 'today', labelKey: 'nav.today', icon: Sun },
+  { id: 'calendar', labelKey: 'nav.calendar', icon: Calendar },
+  { id: 'tasks', labelKey: 'nav.tasks', icon: CheckSquare },
+  { id: 'insights', labelKey: 'nav.insights', icon: BarChart3 },
+  { id: 'more', labelKey: 'nav.more', icon: LayoutGrid },
 ];
 
 interface TopNavProps {
   route: RouteId;
   workspace: WorkspaceMode;
   theme: ThemeMode;
+  language: LanguageMode;
   initials: string;
   onNavigate: (route: RouteId) => void;
   onToggleWorkspace: () => void;
   onToggleTheme: () => void;
+  onToggleLanguage: () => void;
+  onQuickAdd: () => void;
 }
 
 export function TopNav({
   route,
   workspace,
   theme,
+  language,
   initials,
   onNavigate,
   onToggleWorkspace,
   onToggleTheme,
+  onToggleLanguage,
+  onQuickAdd,
 }: TopNavProps) {
   return (
     <header
@@ -47,7 +54,7 @@ export function TopNav({
         borderColor: 'var(--border-subtle)',
       }}
     >
-      <div className="flex items-center gap-6 min-w-0">
+      <div className="flex items-center gap-5 min-w-0">
         <BrandMark />
 
         <nav aria-label="Primary navigation" className="flex items-center gap-1">
@@ -60,7 +67,7 @@ export function TopNav({
                 type="button"
                 onClick={() => onNavigate(item.id)}
                 aria-current={active ? 'page' : undefined}
-                className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12.5px] font-medium transition-colors cursor-pointer"
+                className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12.5px] font-medium transition-colors cursor-pointer whitespace-nowrap"
                 style={{
                   backgroundColor: active ? 'var(--bg-card-elevated)' : 'transparent',
                   color: active ? 'var(--text-primary)' : 'var(--text-secondary)',
@@ -68,10 +75,10 @@ export function TopNav({
                 }}
               >
                 <Icon
-                  className="h-3.5 w-3.5"
+                  className="h-3.5 w-3.5 shrink-0"
                   style={{ color: active ? 'var(--accent-primary)' : 'var(--text-tertiary)' }}
                 />
-                <span>{item.label}</span>
+                <span>{translate(language, item.labelKey)}</span>
               </button>
             );
           })}
@@ -82,32 +89,47 @@ export function TopNav({
         <button
           type="button"
           onClick={onToggleWorkspace}
-          className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer"
+          className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap"
           style={{
             backgroundColor: 'var(--bg-card-elevated)',
             border: '1px solid var(--border-subtle)',
             color: 'var(--text-secondary)',
           }}
-          title="Switch between isolated personal and demo SQLite databases"
         >
           <span
-            className="h-1.5 w-1.5 rounded-full"
+            className="h-1.5 w-1.5 rounded-full shrink-0"
             style={{
               backgroundColor:
                 workspace === 'demo' ? 'var(--accent-success)' : 'var(--accent-primary)',
             }}
           />
-          <span>{workspace === 'demo' ? 'Demo' : 'Personal'} ·</span>
+          <span>
+            {translate(language, workspace === 'demo' ? 'nav.demo' : 'nav.personal')} ·
+          </span>
           <span style={{ color: 'var(--accent-primary)' }}>
-            {workspace === 'demo' ? 'Open my plan' : 'Open demo'}
+            {translate(language, workspace === 'demo' ? 'nav.openMyPlan' : 'nav.openDemo')}
           </span>
         </button>
 
         <button
           type="button"
-          aria-label="Search (Phase 5)"
+          onClick={onToggleLanguage}
+          aria-label={translate(language, 'nav.toggleLanguage')}
+          className="flex h-7 items-center justify-center rounded-lg px-2 text-[11px] font-semibold transition-colors hover:bg-white/5 cursor-pointer"
+          style={{
+            color: 'var(--text-primary)',
+            border: '1px solid var(--border-subtle)',
+          }}
+          title="English / தமிழ்"
+        >
+          {language === 'en' ? 'தமிழ்' : 'EN'}
+        </button>
+
+        <button
+          type="button"
+          aria-label={translate(language, 'nav.search')}
           disabled
-          className="flex h-7 w-7 items-center justify-center rounded-lg opacity-50"
+          className="flex h-7 w-7 items-center justify-center rounded-lg opacity-45"
           style={{ color: 'var(--text-secondary)' }}
         >
           <Search className="h-3.5 w-3.5" />
@@ -116,7 +138,10 @@ export function TopNav({
         <button
           type="button"
           onClick={onToggleTheme}
-          aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+          aria-label={translate(
+            language,
+            theme === 'dark' ? 'nav.toggleThemeLight' : 'nav.toggleThemeDark',
+          )}
           className="flex h-7 w-7 items-center justify-center rounded-lg transition-colors hover:bg-white/5 cursor-pointer"
           style={{ color: 'var(--text-secondary)' }}
         >
@@ -125,9 +150,9 @@ export function TopNav({
 
         <button
           type="button"
-          aria-label="Settings (Phase 5)"
+          aria-label={translate(language, 'nav.settings')}
           disabled
-          className="flex h-7 w-7 items-center justify-center rounded-lg opacity-50"
+          className="flex h-7 w-7 items-center justify-center rounded-lg opacity-45"
           style={{ color: 'var(--text-secondary)' }}
         >
           <Settings className="h-3.5 w-3.5" />
@@ -135,12 +160,11 @@ export function TopNav({
 
         <button
           type="button"
-          disabled
-          title="Quick add arrives in Phase 5"
-          className="muraiko-btn-primary flex items-center gap-1 px-3 py-1.5 text-[12px] opacity-85"
+          onClick={onQuickAdd}
+          className="muraiko-btn-primary flex items-center gap-1 px-3 py-1.5 text-[12px] cursor-pointer whitespace-nowrap"
         >
-          <Plus className="h-3.5 w-3.5" strokeWidth={2.5} />
-          <span>Quick add</span>
+          <Plus className="h-3.5 w-3.5 shrink-0" strokeWidth={2.5} />
+          <span>{translate(language, 'nav.quickAdd')}</span>
         </button>
 
         <div

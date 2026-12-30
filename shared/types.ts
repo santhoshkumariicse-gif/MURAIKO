@@ -4,10 +4,15 @@ export type WorkspaceMode = 'personal' | 'demo';
 
 export type ThemeMode = 'dark' | 'light';
 
+export type LanguageMode = 'en' | 'ta';
+
+export type EventCategory = 'Health' | 'Work' | 'Social' | 'Learning' | 'Personal';
+
 export interface AppSettings {
   userName: string;
   userInitials: string;
   theme: ThemeMode;
+  language: LanguageMode;
   waterGoalGlasses: number;
   sleepGoalHours: number;
   moveGoalMinutes: number;
@@ -78,14 +83,30 @@ export interface ScheduleEvent {
   eventDate: string;
   startTime: string;
   durationMin: number;
-  category: 'Health' | 'Work' | 'Social' | 'Learning' | 'Personal';
+  category: EventCategory;
   notes: string;
   taskId: string | null;
 }
 
+export interface FreeTimeSlot {
+  startTime: string;
+  endTime: string;
+  durationMin: number;
+}
+
+export interface PeekDayBar {
+  date: string;
+  done: number;
+  total: number;
+  percent: number;
+}
+
 export interface TodaySummaryPeek {
+  weekStart: string;
+  weekEnd: string;
   weekDone: number;
   weekTotal: number;
+  days: PeekDayBar[];
   journalEntriesToday: number;
   latestJournalTitle: string;
   monthlyBalanceCents: number;
@@ -104,6 +125,7 @@ export interface TodaySnapshot {
   tasks: {
     open: TaskRecord[];
     done: TaskRecord[];
+    overdue: TaskRecord[];
     overdueCount: number;
   };
   habits: HabitRecord[];
@@ -112,9 +134,21 @@ export interface TodaySnapshot {
   sleepHistory: Array<{ date: string; hours: number | null }>;
   goals: GoalRecord[];
   events: ScheduleEvent[];
+  freeTimeSlots: FreeTimeSlot[];
   weekDates: string[];
   eventDatesInWeek: string[];
   peek: TodaySummaryPeek;
+}
+
+export interface UndoDescriptor {
+  token: string;
+  messageKey: string;
+  messageParams?: Record<string, string | number>;
+}
+
+export interface MutationResult {
+  snapshot: TodaySnapshot;
+  undo?: UndoDescriptor;
 }
 
 export interface HealthCheckResult {

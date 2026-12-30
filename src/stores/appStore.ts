@@ -1,28 +1,33 @@
 import { create } from 'zustand';
 import type {
+  EventCategory,
   HealthCheckResult,
+  LanguageMode,
+  MutationResult,
   RouteId,
   ThemeMode,
   TodaySnapshot,
+  UndoDescriptor,
   WorkspaceMode,
 } from '@shared/types';
 import { formatLocalDate } from '@shared/dates';
 import { DEMO_ANCHOR_DATE } from '@shared/db/seedDemo';
 import { getPlatformAdapter } from '@/platform/getPlatformAdapter';
 
-interface AppState {
-  route: RouteId;
-  workspace: WorkspaceMode;
-  selectedDate: string;
-  theme: ThemeMode;
-  health: HealthCheckResult | null;
-  snapshot: TodaySnapshot | null;
-  loading: boolean;
-  error: string | null;
-  setRoute: (route: RouteId) => void;
-  bootstrap: () => Promise<void>;
-  switchWorkspace: (mode: WorkspaceMode) => Promise<void>;
-  toggleTheme: () => Promise<void>;
+export interface ActiveToast {
+  id: string;
+  messageKey: string;
+  messageParams?: Record<string, string | number>;
+  undoToken?: string;
+}
+
+let toastTimer: ReturnType<typeof setTimeout> | null = null;
+
+function clearToastTimer(): void {
+  if (toastTimer) {
+    clearTimeout(toastTimer);
+    toastTimer = null;
+  }
 }
 
 function applyThemeClass(theme: ThemeMode): void {
@@ -31,93 +36,388 @@ function applyThemeClass(theme: ThemeMode): void {
   document.documentElement.classList.toggle('dark', theme === 'dark');
 }
 
-export const useAppStore = create<AppState>((set, get) => ({
-  route: 'today',
-  workspace: 'personal',
-  selectedDate: formatLocalDate(new Date()),
-  theme: 'dark',
-  health: null,
-  snapshot: null,
-  loading: false,
-  error: null,
+function applyLanguageAttr(language: LanguageMode): void {
+  if (typeof document === 'undefined') return;
+  document.documentElement.lang = language;
+}
 
-  setRoute: (route) => set({ route }),
+interface AppState {
+  route: RouteId;
+  workspace: WorkspaceMode;
+  selectedDate: string;
+  theme: ThemeMode;
+  language: LanguageMode;
+  health: HealthCheckResult | null;
+  snapshot: TodaySnapshot | null;
+  loading: boolean;
+  error: string | null;
+  toast: ActiveToast | null;
+  activeModal:
+    | null
+    | 'quickCapture'
+    | 'planMyDay'
+    | 'dailyReview'
+    | 'overdue'
+    | 'journal'
+    | 'transaction'
+    | 'addGoal'
+    | 'addEvent'
+    | 'addHabit'
+    | 'sleep'
+    | 'freeTime';
 
-  bootstrap: async () => {
-    const adapter = getPlatformAdapter();
-    if (!adapter) {
-      set({
-        loading: false,
-        error: 'Native offline database bridge not available in standalone browser preview. Launch via Electron (`npm start`).',
-      });
-      return;
+  setRoute: (route: RouteId) => void;
+  openModal: (modal: AppState['activeModal']) => void;
+  closeModal: () => void;
+  dismissToast: () => void;
+  showToast: (desc: UndoDescriptor | { messageKey: string; messageParams?: Record<string, string | number> }) => void;
+
+  bootstrap: () => Promise<void>;
+  selectDate: (date: string) => Promise<void>;
+  switchWorkspace: (mode: WorkspaceMode) => Promise<void>;
+  toggleTheme: () => Promise<void>;
+  toggleLanguage: () => Promise<void>;
+
+  createTask: (input: { title: string; isTopThree?: boolean; goalId?: string | null }) => Promise<void>;
+  updateTask: (input: { id: string; title?: string; isTopThree?: boolean; goalId?: string | null }) => Promise<void>;
+  toggleTask: (id: string) => Promise<void>;
+  deleteTask: (id: string) => Promise<void>;
+  rescheduleTaskToToday: (id: string) => Promise<void>;
+
+  createHabit: (input: {
+    title: string;
+    linkedMetric?: 'water' | 'move' | 'sleep' | 'journal' | null;
+    targetThreshold?: number | null;
+  }) => Promise<void>;
+  deleteHabit: (id: string) => Promise<void>;
+  toggleHabit: (habitId: string, logDate: string) => Promise<void>;
+
+  adjustWater: (delta: number) => Promise<void>;
+  logMove: (deltaMinutes: number) => Promise<void>;
+  setSleep: (logDate: string, hours: number) => Promise<void>;
+
+  createGoal: (input: { title: string; category?: string; manualPercent?: number | null }) => Promise<void>;
+  updateGoalProgress: (id: string, manualPercent: number) => Promise<void>;
+
+  createEvent: (input: {
+    title: string;
+    eventDate: string;
+    startTime: string;
+    durationMin: number;
+    category: EventCategory;
+  }) => Promise<void>;
+  deleteEvent: (id: string) => Promise<void>;
+
+  addJournalEntry: (input: { title?: string; body: string; mood?: string }) => Promise<void>;
+  addTransaction: (input: {
+    type: 'income' | 'expense';
+    amountCents: number;
+    category?: string;
+    note?: string;
+  }) => Promise<void>;
+
+  applyUndo: () => Promise<void>;
+}
+
+export const useAppStore = create<AppState>((set, get) => {
+  const applyMutation = (result: MutationResult) => {
+    set({ snapshot: result.snapshot, error: null });
+    if (result.undo) {
+      get().showToast(result.undo);
     }
+  };
 
-    set({ loading: true, error: null });
+  const runMutation = async (fn: () => Promise<MutationResult>) => {
     try {
-      const health = await adapter.api.health();
-      const targetDate = health.workspace === 'demo' ? DEMO_ANCHOR_DATE : formatLocalDate(new Date());
-      const snapshot = await adapter.api.getTodaySnapshot(targetDate);
-      applyThemeClass(snapshot.settings.theme);
-      set({
-        workspace: health.workspace,
-        selectedDate: targetDate,
-        theme: snapshot.settings.theme,
-        health,
-        snapshot,
-        loading: false,
-      });
+      const result = await fn();
+      applyMutation(result);
     } catch (err) {
-      set({
-        loading: false,
-        error: err instanceof Error ? err.message : 'Failed to initialize local database.',
-      });
+      set({ error: err instanceof Error ? err.message : 'Operation failed.' });
+      get().showToast({ messageKey: 'toast.error' });
     }
-  },
+  };
 
-  switchWorkspace: async (mode) => {
-    const adapter = getPlatformAdapter();
-    if (!adapter) return;
+  return {
+    route: 'today',
+    workspace: 'personal',
+    selectedDate: formatLocalDate(new Date()),
+    theme: 'dark',
+    language: 'en',
+    health: null,
+    snapshot: null,
+    loading: false,
+    error: null,
+    toast: null,
+    activeModal: null,
 
-    set({ loading: true, error: null });
-    try {
-      const nextMode = await adapter.api.setWorkspace(mode);
-      const nextDate = nextMode === 'demo' ? DEMO_ANCHOR_DATE : formatLocalDate(new Date());
-      const [health, snapshot] = await Promise.all([
-        adapter.api.health(),
-        adapter.api.getTodaySnapshot(nextDate),
-      ]);
-      applyThemeClass(snapshot.settings.theme);
+    setRoute: (route) => set({ route }),
+    openModal: (activeModal) => set({ activeModal }),
+    closeModal: () => set({ activeModal: null }),
+
+    dismissToast: () => {
+      clearToastTimer();
+      set({ toast: null });
+    },
+
+    showToast: (desc) => {
+      clearToastTimer();
+      const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const undoToken = 'token' in desc ? desc.token : undefined;
       set({
-        workspace: nextMode,
-        selectedDate: nextDate,
-        theme: snapshot.settings.theme,
-        health,
-        snapshot,
-        loading: false,
+        toast: {
+          id,
+          messageKey: desc.messageKey,
+          messageParams: desc.messageParams,
+          undoToken,
+        },
       });
-    } catch (err) {
-      set({
-        loading: false,
-        error: err instanceof Error ? err.message : 'Failed to switch workspace.',
-      });
-    }
-  },
+      toastTimer = setTimeout(() => {
+        if (get().toast?.id === id) {
+          set({ toast: null });
+        }
+      }, 6000);
+    },
 
-  toggleTheme: async () => {
-    const nextTheme: ThemeMode = get().theme === 'dark' ? 'light' : 'dark';
-    applyThemeClass(nextTheme);
-    set({ theme: nextTheme });
+    bootstrap: async () => {
+      const adapter = getPlatformAdapter();
+      if (!adapter) {
+        set({
+          loading: false,
+          error: 'Native offline database bridge not available in standalone browser preview. Launch via Electron (`npm start`).',
+        });
+        return;
+      }
 
-    const adapter = getPlatformAdapter();
-    if (!adapter) return;
-    try {
-      await adapter.api.updateSettings({ theme: nextTheme });
-    } catch {
-      // Revert if persistence fails
-      const prev: ThemeMode = nextTheme === 'dark' ? 'light' : 'dark';
-      applyThemeClass(prev);
-      set({ theme: prev });
-    }
-  },
-}));
+      set({ loading: true, error: null });
+      try {
+        const health = await adapter.api.health();
+        const targetDate = health.workspace === 'demo' ? DEMO_ANCHOR_DATE : formatLocalDate(new Date());
+        const snapshot = await adapter.api.getTodaySnapshot(targetDate);
+        applyThemeClass(snapshot.settings.theme);
+        applyLanguageAttr(snapshot.settings.language);
+        set({
+          workspace: health.workspace,
+          selectedDate: targetDate,
+          theme: snapshot.settings.theme,
+          language: snapshot.settings.language,
+          health,
+          snapshot,
+          loading: false,
+        });
+      } catch (err) {
+        set({
+          loading: false,
+          error: err instanceof Error ? err.message : 'Failed to initialize local database.',
+        });
+      }
+    },
+
+    selectDate: async (date) => {
+      const adapter = getPlatformAdapter();
+      if (!adapter) return;
+      try {
+        const snapshot = await adapter.api.getTodaySnapshot(date);
+        set({ selectedDate: date, snapshot, error: null });
+      } catch (err) {
+        set({ error: err instanceof Error ? err.message : 'Failed to load date.' });
+      }
+    },
+
+    switchWorkspace: async (mode) => {
+      const adapter = getPlatformAdapter();
+      if (!adapter) return;
+
+      clearToastTimer();
+      set({ loading: true, error: null, toast: null, activeModal: null });
+      try {
+        const nextMode = await adapter.api.setWorkspace(mode);
+        const nextDate = nextMode === 'demo' ? DEMO_ANCHOR_DATE : formatLocalDate(new Date());
+        const [health, snapshot] = await Promise.all([
+          adapter.api.health(),
+          adapter.api.getTodaySnapshot(nextDate),
+        ]);
+        applyThemeClass(snapshot.settings.theme);
+        applyLanguageAttr(snapshot.settings.language);
+        set({
+          workspace: nextMode,
+          selectedDate: nextDate,
+          theme: snapshot.settings.theme,
+          language: snapshot.settings.language,
+          health,
+          snapshot,
+          loading: false,
+        });
+      } catch (err) {
+        set({
+          loading: false,
+          error: err instanceof Error ? err.message : 'Failed to switch workspace.',
+        });
+      }
+    },
+
+    toggleTheme: async () => {
+      const nextTheme: ThemeMode = get().theme === 'dark' ? 'light' : 'dark';
+      applyThemeClass(nextTheme);
+      set({ theme: nextTheme });
+
+      const adapter = getPlatformAdapter();
+      if (!adapter) return;
+      try {
+        const settings = await adapter.api.updateSettings({ theme: nextTheme });
+        const snap = get().snapshot;
+        if (snap) set({ snapshot: { ...snap, settings } });
+      } catch {
+        const prev: ThemeMode = nextTheme === 'dark' ? 'light' : 'dark';
+        applyThemeClass(prev);
+        set({ theme: prev });
+      }
+    },
+
+    toggleLanguage: async () => {
+      const nextLang: LanguageMode = get().language === 'en' ? 'ta' : 'en';
+      applyLanguageAttr(nextLang);
+      set({ language: nextLang });
+
+      const adapter = getPlatformAdapter();
+      if (!adapter) return;
+      try {
+        const settings = await adapter.api.updateSettings({ language: nextLang });
+        const snap = get().snapshot;
+        if (snap) set({ snapshot: { ...snap, settings } });
+      } catch {
+        const prev: LanguageMode = nextLang === 'en' ? 'ta' : 'en';
+        applyLanguageAttr(prev);
+        set({ language: prev });
+      }
+    },
+
+    createTask: async (input) => {
+      const adapter = getPlatformAdapter();
+      if (!adapter) return;
+      await runMutation(() =>
+        adapter.api.createTask({ date: get().selectedDate, ...input }),
+      );
+    },
+
+    updateTask: async (input) => {
+      const adapter = getPlatformAdapter();
+      if (!adapter) return;
+      await runMutation(() =>
+        adapter.api.updateTask({ date: get().selectedDate, ...input }),
+      );
+    },
+
+    toggleTask: async (id) => {
+      const adapter = getPlatformAdapter();
+      if (!adapter) return;
+      await runMutation(() => adapter.api.toggleTask({ date: get().selectedDate, id }));
+    },
+
+    deleteTask: async (id) => {
+      const adapter = getPlatformAdapter();
+      if (!adapter) return;
+      await runMutation(() => adapter.api.deleteTask({ date: get().selectedDate, id }));
+    },
+
+    rescheduleTaskToToday: async (id) => {
+      const adapter = getPlatformAdapter();
+      if (!adapter) return;
+      const date = get().selectedDate;
+      await runMutation(() => adapter.api.rescheduleTask({ date, id, targetDate: date }));
+    },
+
+    createHabit: async (input) => {
+      const adapter = getPlatformAdapter();
+      if (!adapter) return;
+      await runMutation(() => adapter.api.createHabit({ date: get().selectedDate, ...input }));
+    },
+
+    deleteHabit: async (id) => {
+      const adapter = getPlatformAdapter();
+      if (!adapter) return;
+      await runMutation(() => adapter.api.deleteHabit({ date: get().selectedDate, id }));
+    },
+
+    toggleHabit: async (habitId, logDate) => {
+      const adapter = getPlatformAdapter();
+      if (!adapter) return;
+      await runMutation(() =>
+        adapter.api.toggleHabit({ date: get().selectedDate, habitId, logDate }),
+      );
+    },
+
+    adjustWater: async (delta) => {
+      const adapter = getPlatformAdapter();
+      if (!adapter) return;
+      await runMutation(() => adapter.api.adjustWater({ date: get().selectedDate, delta }));
+    },
+
+    logMove: async (deltaMinutes) => {
+      const adapter = getPlatformAdapter();
+      if (!adapter) return;
+      await runMutation(() => adapter.api.logMove({ date: get().selectedDate, deltaMinutes }));
+    },
+
+    setSleep: async (logDate, hours) => {
+      const adapter = getPlatformAdapter();
+      if (!adapter) return;
+      await runMutation(() =>
+        adapter.api.setSleep({ date: get().selectedDate, logDate, hours }),
+      );
+    },
+
+    createGoal: async (input) => {
+      const adapter = getPlatformAdapter();
+      if (!adapter) return;
+      await runMutation(() => adapter.api.createGoal({ date: get().selectedDate, ...input }));
+    },
+
+    updateGoalProgress: async (id, manualPercent) => {
+      const adapter = getPlatformAdapter();
+      if (!adapter) return;
+      await runMutation(() =>
+        adapter.api.updateGoalProgress({ date: get().selectedDate, id, manualPercent }),
+      );
+    },
+
+    createEvent: async (input) => {
+      const adapter = getPlatformAdapter();
+      if (!adapter) return;
+      await runMutation(() => adapter.api.createEvent({ date: get().selectedDate, ...input }));
+    },
+
+    deleteEvent: async (id) => {
+      const adapter = getPlatformAdapter();
+      if (!adapter) return;
+      await runMutation(() => adapter.api.deleteEvent({ date: get().selectedDate, id }));
+    },
+
+    addJournalEntry: async (input) => {
+      const adapter = getPlatformAdapter();
+      if (!adapter) return;
+      await runMutation(() =>
+        adapter.api.addJournalEntry({ date: get().selectedDate, ...input }),
+      );
+    },
+
+    addTransaction: async (input) => {
+      const adapter = getPlatformAdapter();
+      if (!adapter) return;
+      await runMutation(() => adapter.api.addTransaction({ date: get().selectedDate, ...input }));
+    },
+
+    applyUndo: async () => {
+      const adapter = getPlatformAdapter();
+      const token = get().toast?.undoToken;
+      if (!adapter || !token) return;
+      clearToastTimer();
+      try {
+        const snapshot = await adapter.api.applyUndo({ date: get().selectedDate, token });
+        set({ snapshot, toast: null });
+        get().showToast({ messageKey: 'toast.undone' });
+      } catch {
+        get().showToast({ messageKey: 'toast.error' });
+      }
+    },
+  };
+});

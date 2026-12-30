@@ -4,9 +4,19 @@ export const isoDateSchema = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected YYYY-MM-DD date string');
 
+export const hhmmTimeSchema = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Expected HH:MM 24h time string');
+
+export const idSchema = z.string().trim().min(1).max(120);
+
 export const workspaceModeSchema = z.enum(['personal', 'demo']);
 
 export const themeModeSchema = z.enum(['dark', 'light']);
+
+export const languageModeSchema = z.enum(['en', 'ta']);
+
+export const eventCategorySchema = z.enum(['Health', 'Work', 'Social', 'Learning', 'Personal']);
 
 export const getTodaySnapshotInputSchema = z.object({
   date: isoDateSchema,
@@ -21,6 +31,7 @@ export const updateSettingsInputSchema = z
     userName: z.string().trim().max(60).optional(),
     userInitials: z.string().trim().max(3).optional(),
     theme: themeModeSchema.optional(),
+    language: languageModeSchema.optional(),
     waterGoalGlasses: z.number().int().min(1).max(30).optional(),
     sleepGoalHours: z.number().min(1).max(16).optional(),
     moveGoalMinutes: z.number().int().min(5).max(300).optional(),
@@ -29,6 +40,128 @@ export const updateSettingsInputSchema = z
   })
   .strict();
 
+export const createTaskInputSchema = z.object({
+  date: isoDateSchema,
+  title: z.string().trim().min(1).max(200),
+  notes: z.string().trim().max(2000).optional(),
+  scheduledDate: isoDateSchema.optional(),
+  dueDate: isoDateSchema.optional(),
+  isTopThree: z.boolean().optional(),
+  goalId: idSchema.nullable().optional(),
+});
+
+export const updateTaskInputSchema = z.object({
+  date: isoDateSchema,
+  id: idSchema,
+  title: z.string().trim().min(1).max(200).optional(),
+  notes: z.string().trim().max(2000).optional(),
+  scheduledDate: isoDateSchema.nullable().optional(),
+  dueDate: isoDateSchema.nullable().optional(),
+  isTopThree: z.boolean().optional(),
+  goalId: idSchema.nullable().optional(),
+});
+
+export const toggleTaskInputSchema = z.object({
+  date: isoDateSchema,
+  id: idSchema,
+});
+
+export const deleteTaskInputSchema = z.object({
+  date: isoDateSchema,
+  id: idSchema,
+});
+
+export const rescheduleTaskInputSchema = z.object({
+  date: isoDateSchema,
+  id: idSchema,
+  targetDate: isoDateSchema,
+});
+
+export const createHabitInputSchema = z.object({
+  date: isoDateSchema,
+  title: z.string().trim().min(1).max(120),
+  linkedMetric: z.enum(['water', 'move', 'sleep', 'journal']).nullable().optional(),
+  targetThreshold: z.number().positive().max(1000).nullable().optional(),
+});
+
+export const deleteHabitInputSchema = z.object({
+  date: isoDateSchema,
+  id: idSchema,
+});
+
+export const toggleHabitInputSchema = z.object({
+  date: isoDateSchema,
+  habitId: idSchema,
+  logDate: isoDateSchema,
+});
+
+export const adjustWaterInputSchema = z.object({
+  date: isoDateSchema,
+  delta: z.number().int().min(-10).max(10),
+});
+
+export const logMoveInputSchema = z.object({
+  date: isoDateSchema,
+  deltaMinutes: z.number().int().min(-240).max(240),
+});
+
+export const setSleepInputSchema = z.object({
+  date: isoDateSchema,
+  logDate: isoDateSchema,
+  hours: z.number().min(0).max(24),
+});
+
+export const createGoalInputSchema = z.object({
+  date: isoDateSchema,
+  title: z.string().trim().min(1).max(120),
+  category: z.string().trim().min(1).max(40).optional(),
+  targetValue: z.number().positive().nullable().optional(),
+  currentValue: z.number().min(0).optional(),
+  unit: z.string().trim().max(24).optional(),
+  manualPercent: z.number().min(0).max(100).nullable().optional(),
+});
+
+export const updateGoalProgressInputSchema = z.object({
+  date: isoDateSchema,
+  id: idSchema,
+  manualPercent: z.number().min(0).max(100),
+});
+
+export const createEventInputSchema = z.object({
+  date: isoDateSchema,
+  title: z.string().trim().min(1).max(160),
+  eventDate: isoDateSchema,
+  startTime: hhmmTimeSchema,
+  durationMin: z.number().int().min(5).max(720),
+  category: eventCategorySchema.optional(),
+  notes: z.string().trim().max(1000).optional(),
+});
+
+export const deleteEventInputSchema = z.object({
+  date: isoDateSchema,
+  id: idSchema,
+});
+
+export const addJournalEntryInputSchema = z.object({
+  date: isoDateSchema,
+  title: z.string().trim().max(160).optional(),
+  body: z.string().trim().min(1).max(5000),
+  mood: z.string().trim().max(40).optional(),
+});
+
+export const addTransactionInputSchema = z.object({
+  date: isoDateSchema,
+  type: z.enum(['income', 'expense']),
+  amountCents: z.number().int().positive().max(100_000_000_00),
+  category: z.string().trim().min(1).max(60).optional(),
+  note: z.string().trim().max(200).optional(),
+});
+
+export const undoInputSchema = z.object({
+  date: isoDateSchema,
+  token: idSchema,
+});
+
 export const IPC_CHANNELS = {
   APP_HEALTH: 'app:health',
   WORKSPACE_GET: 'workspace:get',
@@ -36,4 +169,22 @@ export const IPC_CHANNELS = {
   SETTINGS_GET: 'settings:get',
   SETTINGS_UPDATE: 'settings:update',
   TODAY_GET_SNAPSHOT: 'today:getSnapshot',
+  TASK_CREATE: 'task:create',
+  TASK_UPDATE: 'task:update',
+  TASK_TOGGLE: 'task:toggle',
+  TASK_DELETE: 'task:delete',
+  TASK_RESCHEDULE: 'task:reschedule',
+  HABIT_CREATE: 'habit:create',
+  HABIT_DELETE: 'habit:delete',
+  HABIT_TOGGLE: 'habit:toggle',
+  METRIC_ADJUST_WATER: 'metric:adjustWater',
+  METRIC_LOG_MOVE: 'metric:logMove',
+  METRIC_SET_SLEEP: 'metric:setSleep',
+  GOAL_CREATE: 'goal:create',
+  GOAL_UPDATE_PROGRESS: 'goal:updateProgress',
+  EVENT_CREATE: 'event:create',
+  EVENT_DELETE: 'event:delete',
+  JOURNAL_ADD: 'journal:add',
+  FINANCE_ADD_TRANSACTION: 'finance:addTransaction',
+  UNDO_APPLY: 'undo:apply',
 } as const;

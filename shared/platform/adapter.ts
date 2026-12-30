@@ -1,16 +1,14 @@
 import type {
   AppSettings,
+  EventCategory,
   HealthCheckResult,
+  MutationResult,
   TodaySnapshot,
   WorkspaceMode,
 } from '../types';
 
 export type SqlParam = string | number | null;
 
-/**
- * Cross-platform SQLite driver abstraction.
- * Implemented by Electron better-sqlite3 (Windows) and Capacitor SQLite (Android).
- */
 export interface SqlDriver {
   exec(sql: string): Promise<void>;
   run(sql: string, params?: SqlParam[]): Promise<{ changes: number }>;
@@ -20,9 +18,6 @@ export interface SqlDriver {
   close(): Promise<void>;
 }
 
-/**
- * Synchronous variant used by Node/Electron better-sqlite3 and Vitest.
- */
 export interface SyncSqlDriver {
   exec(sql: string): void;
   run(sql: string, params?: SqlParam[]): { changes: number };
@@ -58,6 +53,81 @@ export interface MuraikoApi {
   getSettings(): Promise<AppSettings>;
   updateSettings(patch: Partial<AppSettings>): Promise<AppSettings>;
   getTodaySnapshot(date: string): Promise<TodaySnapshot>;
+
+  createTask(input: {
+    date: string;
+    title: string;
+    notes?: string;
+    scheduledDate?: string;
+    dueDate?: string;
+    isTopThree?: boolean;
+    goalId?: string | null;
+  }): Promise<MutationResult>;
+  updateTask(input: {
+    date: string;
+    id: string;
+    title?: string;
+    notes?: string;
+    scheduledDate?: string | null;
+    dueDate?: string | null;
+    isTopThree?: boolean;
+    goalId?: string | null;
+  }): Promise<MutationResult>;
+  toggleTask(input: { date: string; id: string }): Promise<MutationResult>;
+  deleteTask(input: { date: string; id: string }): Promise<MutationResult>;
+  rescheduleTask(input: { date: string; id: string; targetDate: string }): Promise<MutationResult>;
+
+  createHabit(input: {
+    date: string;
+    title: string;
+    linkedMetric?: 'water' | 'move' | 'sleep' | 'journal' | null;
+    targetThreshold?: number | null;
+  }): Promise<MutationResult>;
+  deleteHabit(input: { date: string; id: string }): Promise<MutationResult>;
+  toggleHabit(input: { date: string; habitId: string; logDate: string }): Promise<MutationResult>;
+
+  adjustWater(input: { date: string; delta: number }): Promise<MutationResult>;
+  logMove(input: { date: string; deltaMinutes: number }): Promise<MutationResult>;
+  setSleep(input: { date: string; logDate: string; hours: number }): Promise<MutationResult>;
+
+  createGoal(input: {
+    date: string;
+    title: string;
+    category?: string;
+    targetValue?: number | null;
+    currentValue?: number;
+    unit?: string;
+    manualPercent?: number | null;
+  }): Promise<MutationResult>;
+  updateGoalProgress(input: { date: string; id: string; manualPercent: number }): Promise<MutationResult>;
+
+  createEvent(input: {
+    date: string;
+    title: string;
+    eventDate: string;
+    startTime: string;
+    durationMin: number;
+    category?: EventCategory;
+    notes?: string;
+  }): Promise<MutationResult>;
+  deleteEvent(input: { date: string; id: string }): Promise<MutationResult>;
+
+  addJournalEntry(input: {
+    date: string;
+    title?: string;
+    body: string;
+    mood?: string;
+  }): Promise<MutationResult>;
+
+  addTransaction(input: {
+    date: string;
+    type: 'income' | 'expense';
+    amountCents: number;
+    category?: string;
+    note?: string;
+  }): Promise<MutationResult>;
+
+  applyUndo(input: { date: string; token: string }): Promise<TodaySnapshot>;
 }
 
 export interface PlatformAdapter {

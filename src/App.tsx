@@ -1,7 +1,9 @@
 import { useEffect } from 'react';
 import { TopNav } from './components/TopNav';
 import { MobileBottomNav, MobileHeader } from './components/MobileNav';
-import { PhaseOneStatusView } from './components/PhaseOneStatusView';
+import { RoutePlaceholder } from './components/RoutePlaceholder';
+import { UndoToast } from './components/UndoToast';
+import { TodayDashboard } from './features/today/TodayDashboard';
 import { useAppStore } from './stores/appStore';
 
 export default function App() {
@@ -9,14 +11,19 @@ export default function App() {
     route,
     workspace,
     theme,
-    health,
+    language,
     snapshot,
     loading,
     error,
+    toast,
     setRoute,
+    openModal,
     bootstrap,
     switchWorkspace,
     toggleTheme,
+    toggleLanguage,
+    applyUndo,
+    dismissToast,
   } = useAppStore();
 
   useEffect(() => {
@@ -34,27 +41,60 @@ export default function App() {
         route={route}
         workspace={workspace}
         theme={theme}
+        language={language}
         initials={initials}
         onNavigate={setRoute}
         onToggleWorkspace={() => void switchWorkspace(workspace === 'demo' ? 'personal' : 'demo')}
         onToggleTheme={() => void toggleTheme()}
+        onToggleLanguage={() => void toggleLanguage()}
+        onQuickAdd={() => {
+          setRoute('today');
+          openModal('quickCapture');
+        }}
       />
 
-      <MobileHeader theme={theme} onToggleTheme={() => void toggleTheme()} />
+      <MobileHeader
+        theme={theme}
+        language={language}
+        workspace={workspace}
+        onToggleTheme={() => void toggleTheme()}
+        onToggleLanguage={() => void toggleLanguage()}
+        onToggleWorkspace={() => void switchWorkspace(workspace === 'demo' ? 'personal' : 'demo')}
+        onQuickAdd={() => {
+          setRoute('today');
+          openModal('quickCapture');
+        }}
+      />
 
-      <main className="flex-1 overflow-y-auto">
-        <PhaseOneStatusView
-          route={route}
-          health={health}
-          snapshot={snapshot}
-          loading={loading}
-          error={error}
-          onSwitchToDemo={() => void switchWorkspace('demo')}
-          onSwitchToPersonal={() => void switchWorkspace('personal')}
-        />
+      <main className="flex-1 overflow-y-auto muraiko-scroll">
+        {error && !snapshot ? (
+          <div className="mx-auto max-w-xl px-4 py-12">
+            <div
+              className="muraiko-card p-5 text-[13px]"
+              style={{ borderColor: 'rgba(239, 68, 68, 0.4)', color: '#fca5a5' }}
+            >
+              {error}
+            </div>
+          </div>
+        ) : loading && !snapshot ? (
+          <div className="flex h-64 items-center justify-center text-[13px]" style={{ color: 'var(--text-secondary)' }}>
+            MURAIKO…
+          </div>
+        ) : route === 'today' && snapshot ? (
+          <TodayDashboard snapshot={snapshot} language={language} />
+        ) : route !== 'today' ? (
+          <RoutePlaceholder route={route} language={language} onBackToToday={() => setRoute('today')} />
+        ) : null}
       </main>
 
-      <MobileBottomNav route={route} onNavigate={setRoute} />
+      <MobileBottomNav route={route} language={language} onNavigate={setRoute} />
+
+      <UndoToast
+        toast={toast}
+        language={language}
+        onUndo={() => void applyUndo()}
+        onDismiss={dismissToast}
+      />
     </div>
   );
 }

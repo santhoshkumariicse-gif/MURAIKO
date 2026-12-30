@@ -1,19 +1,31 @@
 import { Moon, Plus, Sun } from 'lucide-react';
-import type { RouteId, ThemeMode } from '@shared/types';
+import type { LanguageMode, RouteId, ThemeMode, WorkspaceMode } from '@shared/types';
+import { translate } from '@/i18n/translations';
 import { BrandMark } from './BrandMark';
 import { NAV_ITEMS } from './TopNav';
 
-interface MobileNavProps {
-  route: RouteId;
+interface MobileHeaderProps {
   theme: ThemeMode;
-  onNavigate: (route: RouteId) => void;
+  language: LanguageMode;
+  workspace: WorkspaceMode;
   onToggleTheme: () => void;
+  onToggleLanguage: () => void;
+  onToggleWorkspace: () => void;
+  onQuickAdd: () => void;
 }
 
-export function MobileHeader({ theme, onToggleTheme }: Pick<MobileNavProps, 'theme' | 'onToggleTheme'>) {
+export function MobileHeader({
+  theme,
+  language,
+  workspace,
+  onToggleTheme,
+  onToggleLanguage,
+  onToggleWorkspace,
+  onQuickAdd,
+}: MobileHeaderProps) {
   return (
     <header
-      className="flex md:hidden h-12 shrink-0 items-center justify-between px-4 border-b"
+      className="flex md:hidden h-12 shrink-0 items-center justify-between px-3 border-b gap-2"
       style={{
         backgroundColor: 'var(--bg-topbar)',
         borderColor: 'var(--border-subtle)',
@@ -23,20 +35,47 @@ export function MobileHeader({ theme, onToggleTheme }: Pick<MobileNavProps, 'the
       <div className="flex items-center gap-1.5">
         <button
           type="button"
-          onClick={onToggleTheme}
-          aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-          className="flex h-8 w-8 items-center justify-center rounded-lg cursor-pointer"
-          style={{ color: 'var(--text-secondary)' }}
+          onClick={onToggleWorkspace}
+          className="rounded-full px-2 py-0.5 text-[10px] font-medium cursor-pointer"
+          style={{
+            backgroundColor: 'var(--bg-card-elevated)',
+            border: '1px solid var(--border-subtle)',
+            color: 'var(--text-accent)',
+          }}
         >
-          {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          {translate(language, workspace === 'demo' ? 'nav.demo' : 'nav.personal')}
         </button>
         <button
           type="button"
-          disabled
-          aria-label="Quick add (Phase 5)"
-          className="muraiko-btn-primary flex h-8 w-8 items-center justify-center opacity-85"
+          onClick={onToggleLanguage}
+          aria-label={translate(language, 'nav.toggleLanguage')}
+          className="rounded-md px-1.5 py-1 text-[10px] font-semibold cursor-pointer"
+          style={{
+            border: '1px solid var(--border-subtle)',
+            color: 'var(--text-primary)',
+          }}
         >
-          <Plus className="h-4 w-4" strokeWidth={2.5} />
+          {language === 'en' ? 'த' : 'EN'}
+        </button>
+        <button
+          type="button"
+          onClick={onToggleTheme}
+          aria-label={translate(
+            language,
+            theme === 'dark' ? 'nav.toggleThemeLight' : 'nav.toggleThemeDark',
+          )}
+          className="flex h-7 w-7 items-center justify-center rounded-lg cursor-pointer"
+          style={{ color: 'var(--text-secondary)' }}
+        >
+          {theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+        </button>
+        <button
+          type="button"
+          onClick={onQuickAdd}
+          aria-label={translate(language, 'nav.quickAdd')}
+          className="muraiko-btn-primary flex h-7 w-7 items-center justify-center cursor-pointer"
+        >
+          <Plus className="h-3.5 w-3.5" strokeWidth={2.5} />
         </button>
       </div>
     </header>
@@ -45,8 +84,13 @@ export function MobileHeader({ theme, onToggleTheme }: Pick<MobileNavProps, 'the
 
 export function MobileBottomNav({
   route,
+  language,
   onNavigate,
-}: Pick<MobileNavProps, 'route' | 'onNavigate'>) {
+}: {
+  route: RouteId;
+  language: LanguageMode;
+  onNavigate: (route: RouteId) => void;
+}) {
   return (
     <nav
       aria-label="Mobile navigation"
@@ -66,11 +110,11 @@ export function MobileBottomNav({
             type="button"
             onClick={() => onNavigate(item.id)}
             aria-current={active ? 'page' : undefined}
-            className="flex flex-col items-center gap-0.5 rounded-lg px-2.5 py-1 text-[10px] font-medium cursor-pointer"
+            className="flex flex-col items-center gap-0.5 rounded-lg px-1.5 py-1 text-[9.5px] font-medium cursor-pointer min-w-0 flex-1"
             style={{ color: active ? 'var(--accent-primary)' : 'var(--text-secondary)' }}
           >
-            <Icon className="h-4 w-4" />
-            <span>{item.label}</span>
+            <Icon className="h-4 w-4 shrink-0" />
+            <span className="truncate max-w-full">{translate(language, item.labelKey)}</span>
           </button>
         );
       })}
