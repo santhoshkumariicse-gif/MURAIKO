@@ -5,7 +5,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { DatabaseManager } from '../../electron/db/databaseManager';
 import { getTodaySnapshot, updateSettings } from '../../electron/services/todayService';
 import { DEMO_ANCHOR_DATE } from '../../shared/db/seedDemo';
-import { runMigrations } from '../../shared/db/migrator';
+import { getCurrentSchemaVersion, runMigrations } from '../../shared/db/migrator';
+import { MIGRATION_001_INITIAL } from '../../shared/db/migrations/001_initial';
+import { ElectronSqliteDriver } from '../../electron/db/electronSqliteDriver';
 
 const tempDirs: string[] = [];
 
@@ -23,16 +25,16 @@ afterEach(() => {
 });
 
 describe('SQLite migrations, workspace isolation & demo seed', () => {
-  it('runs migration 001 idempotently and enforces schema version 1', () => {
+  it('runs migrations 001->002 idempotently and enforces schema version 2', () => {
     const dir = makeTempDir();
     const mgr = new DatabaseManager(dir, 'personal');
     try {
       const driver = mgr.getDriver('personal');
-      expect(mgr.getSchemaVersion('personal')).toBe(1);
+      expect(mgr.getSchemaVersion('personal')).toBe(2);
 
       const rerun = runMigrations(driver);
       expect(rerun.applied).toEqual([]);
-      expect(rerun.currentVersion).toBe(1);
+      expect(rerun.currentVersion).toBe(2);
 
       const tables = driver
         .all<{ name: string }>("SELECT name FROM sqlite_master WHERE type='table'")
@@ -169,6 +171,29 @@ describe('SQLite migrations, workspace isolation & demo seed', () => {
       'today:getSnapshot',
     ]) {
       expect(preloadSource).toContain(`'${ch}'`);
+    }
+  });
+
+  it('upgrades a v1 database to v2 non-destructively preserving existing tasks', () => {
+    const dir = makeTempDir();
+    const dbPath = path.join(dir, 'muraiko-personal.db');
+    const raw = new ElectronSqliteDriver(dbPath);
+    runMigrations(raw, [MIGRATION_001_INITIAL]);
+    expect(getCurrentSchemaVersion(raw)).toBe(1);
+    raw.run(
+      "INSERT INTO tasks (id, title, scheduled_date, due_date, completed, sort_order, created_at, updated_at) VALUES ('legacy-1', 'Keep me on upgrade', '2027-01-06', '2027-01-06', 0, 0, '2027-01-06T00:00:00Z', '2027-01-06T00:00:00Z')",
+    );
+    raw.close();
+
+    const upgraded = new DatabaseManager(dir, 'personal');
+    try {
+      expect(upgraded.getSchemaVersion('personal')).toBe(2);
+      const snap = getTodaySnapshot(upgraded, '2027-01-06');
+      expect(snap.tasks.open).toHaveLength(1);
+      expect(snap.tasks.open[0].title).toBe('Keep me on upgrade');
+      expect(snap.tasks.open[0].category).toBe('Personal');
+    } finally {
+      upgraded.closeAll();
     }
   });
 });

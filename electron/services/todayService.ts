@@ -94,6 +94,7 @@ export interface RawTask {
   duration_min: number | null;
   priority: 0 | 1;
   is_top_three: number;
+  category?: string;
   goal_id: string | null;
   completed: number;
   completed_at: string | null;
@@ -101,6 +102,10 @@ export interface RawTask {
 }
 
 export function mapTask(r: RawTask): TaskRecord {
+  const rawCat = r.category ?? 'Personal';
+  const validCat = (['Personal', 'Work', 'Health', 'Learning', 'Travel', 'General'].includes(rawCat)
+    ? rawCat
+    : 'Personal') as TaskRecord['category'];
   return {
     id: r.id,
     title: r.title,
@@ -111,6 +116,7 @@ export function mapTask(r: RawTask): TaskRecord {
     durationMin: r.duration_min,
     priority: r.priority,
     isTopThree: r.is_top_three === 1,
+    category: validCat,
     goalId: r.goal_id,
     completed: r.completed === 1,
     completedAt: r.completed_at,

@@ -12,15 +12,19 @@ import {
   deleteEventInputSchema,
   deleteHabitInputSchema,
   deleteTaskInputSchema,
+  getCalendarSnapshotInputSchema,
   getInsightsSnapshotInputSchema,
+  getTasksViewInputSchema,
   getTodaySnapshotInputSchema,
   logMoveInputSchema,
   rescheduleTaskInputSchema,
+  scheduleTaskInputSchema,
   setSleepInputSchema,
   setWorkspaceInputSchema,
   toggleHabitInputSchema,
   toggleTaskInputSchema,
   undoInputSchema,
+  updateEventInputSchema,
   updateGoalProgressInputSchema,
   updateSettingsInputSchema,
   updateTaskInputSchema,
@@ -29,6 +33,7 @@ import type { HealthCheckResult } from '../../shared/types';
 import type { DatabaseManager } from '../db/databaseManager';
 import { getSettings, getTodaySnapshot, updateSettings } from '../services/todayService';
 import { getInsightsSnapshot } from '../services/insightsService';
+import { getCalendarSnapshot, getTasksViewSnapshot } from '../services/tasksCalendarService';
 import {
   addJournalEntry,
   addTransaction,
@@ -43,9 +48,11 @@ import {
   deleteTask,
   logMove,
   rescheduleTask,
+  scheduleTaskOnCalendar,
   setSleep,
   toggleHabit,
   toggleTask,
+  updateEvent,
   updateGoalProgress,
   updateTask,
 } from '../services/mutationsService';
@@ -96,6 +103,14 @@ export function registerIpcHandlers(
     return getInsightsSnapshot(dbManager, parsed.weekAnchorDate, parsed.referenceToday);
   });
 
+  ipcMain.handle(IPC_CHANNELS.TASKS_GET_VIEW, (_event, rawInput: unknown) => {
+    return getTasksViewSnapshot(dbManager, getTasksViewInputSchema.parse(rawInput));
+  });
+
+  ipcMain.handle(IPC_CHANNELS.CALENDAR_GET_SNAPSHOT, (_event, rawInput: unknown) => {
+    return getCalendarSnapshot(dbManager, getCalendarSnapshotInputSchema.parse(rawInput));
+  });
+
   ipcMain.handle(IPC_CHANNELS.TASK_CREATE, (_event, rawInput: unknown) => {
     return createTask(dbManager, undoManager, createTaskInputSchema.parse(rawInput));
   });
@@ -114,6 +129,14 @@ export function registerIpcHandlers(
 
   ipcMain.handle(IPC_CHANNELS.TASK_RESCHEDULE, (_event, rawInput: unknown) => {
     return rescheduleTask(dbManager, undoManager, rescheduleTaskInputSchema.parse(rawInput));
+  });
+
+  ipcMain.handle(IPC_CHANNELS.TASK_SCHEDULE, (_event, rawInput: unknown) => {
+    return scheduleTaskOnCalendar(
+      dbManager,
+      undoManager,
+      scheduleTaskInputSchema.parse(rawInput),
+    );
   });
 
   ipcMain.handle(IPC_CHANNELS.HABIT_CREATE, (_event, rawInput: unknown) => {
@@ -154,6 +177,10 @@ export function registerIpcHandlers(
 
   ipcMain.handle(IPC_CHANNELS.EVENT_CREATE, (_event, rawInput: unknown) => {
     return createEvent(dbManager, undoManager, createEventInputSchema.parse(rawInput));
+  });
+
+  ipcMain.handle(IPC_CHANNELS.EVENT_UPDATE, (_event, rawInput: unknown) => {
+    return updateEvent(dbManager, undoManager, updateEventInputSchema.parse(rawInput));
   });
 
   ipcMain.handle(IPC_CHANNELS.EVENT_DELETE, (_event, rawInput: unknown) => {

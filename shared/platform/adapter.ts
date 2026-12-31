@@ -1,9 +1,14 @@
 import type {
   AppSettings,
+  CalendarSnapshot,
+  CalendarViewMode,
   EventCategory,
   HealthCheckResult,
   InsightsSnapshot,
   MutationResult,
+  TaskCategory,
+  TaskFilterId,
+  TasksViewSnapshot,
   TodaySnapshot,
   WorkspaceMode,
 } from '../types';
@@ -55,13 +60,29 @@ export interface MuraikoApi {
   updateSettings(patch: Partial<AppSettings>): Promise<AppSettings>;
   getTodaySnapshot(date: string): Promise<TodaySnapshot>;
   getInsightsSnapshot(input: { weekAnchorDate: string; referenceToday: string }): Promise<InsightsSnapshot>;
+  getTasksView(input: {
+    today: string;
+    filter?: TaskFilterId;
+    category?: 'all' | TaskCategory;
+    goalId?: string;
+    search?: string;
+  }): Promise<TasksViewSnapshot>;
+  getCalendarSnapshot(input: {
+    anchorDate: string;
+    view: CalendarViewMode;
+    search?: string;
+  }): Promise<CalendarSnapshot>;
 
   createTask(input: {
     date: string;
     title: string;
     notes?: string;
-    scheduledDate?: string;
-    dueDate?: string;
+    scheduledDate?: string | null;
+    dueDate?: string | null;
+    scheduledTime?: string | null;
+    durationMin?: number | null;
+    priority?: 0 | 1;
+    category?: TaskCategory;
     isTopThree?: boolean;
     goalId?: string | null;
   }): Promise<MutationResult>;
@@ -72,12 +93,24 @@ export interface MuraikoApi {
     notes?: string;
     scheduledDate?: string | null;
     dueDate?: string | null;
+    scheduledTime?: string | null;
+    durationMin?: number | null;
+    priority?: 0 | 1;
+    category?: TaskCategory;
     isTopThree?: boolean;
     goalId?: string | null;
   }): Promise<MutationResult>;
   toggleTask(input: { date: string; id: string }): Promise<MutationResult>;
   deleteTask(input: { date: string; id: string }): Promise<MutationResult>;
   rescheduleTask(input: { date: string; id: string; targetDate: string }): Promise<MutationResult>;
+  scheduleTask(input: {
+    date: string;
+    taskId: string;
+    eventDate: string;
+    startTime: string;
+    durationMin: number;
+    category?: EventCategory;
+  }): Promise<MutationResult>;
 
   createHabit(input: {
     date: string;
@@ -109,6 +142,16 @@ export interface MuraikoApi {
     eventDate: string;
     startTime: string;
     durationMin: number;
+    category?: EventCategory;
+    notes?: string;
+  }): Promise<MutationResult>;
+  updateEvent(input: {
+    date: string;
+    id: string;
+    title?: string;
+    eventDate?: string;
+    startTime?: string;
+    durationMin?: number;
     category?: EventCategory;
     notes?: string;
   }): Promise<MutationResult>;

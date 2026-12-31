@@ -1,17 +1,22 @@
 import { create } from 'zustand';
 import type {
+  CalendarSnapshot,
+  CalendarViewMode,
   EventCategory,
   HealthCheckResult,
   InsightsSnapshot,
   LanguageMode,
   MutationResult,
   RouteId,
+  TaskCategory,
+  TaskFilterId,
+  TasksViewSnapshot,
   ThemeMode,
   TodaySnapshot,
   UndoDescriptor,
   WorkspaceMode,
 } from '@shared/types';
-import { addDays, formatLocalDate } from '@shared/dates';
+import { addDays, addMonths, formatLocalDate } from '@shared/dates';
 import { DEMO_ANCHOR_DATE } from '@shared/db/seedDemo';
 import { getPlatformAdapter } from '@/platform/getPlatformAdapter';
 
@@ -53,6 +58,15 @@ interface AppState {
   snapshot: TodaySnapshot | null;
   insightsSnapshot: InsightsSnapshot | null;
   insightsLoading: boolean;
+  tasksView: TasksViewSnapshot | null;
+  tasksFilter: TaskFilterId;
+  tasksCategoryFilter: 'all' | TaskCategory;
+  tasksGoalFilter: string;
+  tasksSearch: string;
+  calendarSnapshot: CalendarSnapshot | null;
+  calendarView: CalendarViewMode;
+  calendarAnchorDate: string;
+  calendarSearch: string;
   loading: boolean;
   error: string | null;
   toast: ActiveToast | null;
@@ -81,15 +95,58 @@ interface AppState {
   loadInsights: (weekAnchorDate?: string) => Promise<void>;
   shiftInsightsWeek: (deltaWeeks: number) => Promise<void>;
   resetInsightsToCurrentWeek: () => Promise<void>;
+  loadTasksView: (overrides?: {
+    filter?: TaskFilterId;
+    category?: 'all' | TaskCategory;
+    goalId?: string;
+    search?: string;
+  }) => Promise<void>;
+  loadCalendar: (overrides?: {
+    anchorDate?: string;
+    view?: CalendarViewMode;
+    search?: string;
+  }) => Promise<void>;
+  shiftCalendar: (delta: number) => Promise<void>;
+  openCalendarDay: (date: string) => void;
   switchWorkspace: (mode: WorkspaceMode) => Promise<void>;
   toggleTheme: () => Promise<void>;
   toggleLanguage: () => Promise<void>;
 
-  createTask: (input: { title: string; isTopThree?: boolean; goalId?: string | null }) => Promise<void>;
-  updateTask: (input: { id: string; title?: string; isTopThree?: boolean; goalId?: string | null }) => Promise<void>;
+  createTask: (input: {
+    title: string;
+    notes?: string;
+    scheduledDate?: string | null;
+    dueDate?: string | null;
+    scheduledTime?: string | null;
+    durationMin?: number | null;
+    priority?: 0 | 1;
+    category?: TaskCategory;
+    isTopThree?: boolean;
+    goalId?: string | null;
+  }) => Promise<void>;
+  updateTask: (input: {
+    id: string;
+    title?: string;
+    notes?: string;
+    scheduledDate?: string | null;
+    dueDate?: string | null;
+    scheduledTime?: string | null;
+    durationMin?: number | null;
+    priority?: 0 | 1;
+    category?: TaskCategory;
+    isTopThree?: boolean;
+    goalId?: string | null;
+  }) => Promise<void>;
   toggleTask: (id: string) => Promise<void>;
   deleteTask: (id: string) => Promise<void>;
   rescheduleTaskToToday: (id: string) => Promise<void>;
+  scheduleTask: (input: {
+    taskId: string;
+    eventDate: string;
+    startTime: string;
+    durationMin: number;
+    category?: EventCategory;
+  }) => Promise<void>;
 
   createHabit: (input: {
     title: string;
@@ -112,6 +169,16 @@ interface AppState {
     startTime: string;
     durationMin: number;
     category: EventCategory;
+    notes?: string;
+  }) => Promise<void>;
+  updateEvent: (input: {
+    id: string;
+    title?: string;
+    eventDate?: string;
+    startTime?: string;
+    durationMin?: number;
+    category?: EventCategory;
+    notes?: string;
   }) => Promise<void>;
   deleteEvent: (id: string) => Promise<void>;
 
@@ -127,11 +194,23 @@ interface AppState {
 }
 
 export const useAppStore = create<AppState>((set, get) => {
+  const refreshSecondaryViews = async () => {
+    const { route } = get();
+    if (route === 'tasks') {
+      await get().loadTasksView();
+    } else if (route === 'calendar') {
+      await get().loadCalendar();
+    } else if (route === 'insights') {
+      await get().loadInsights(get().insightsAnchorDate);
+    }
+  };
+
   const applyMutation = (result: MutationResult) => {
     set({ snapshot: result.snapshot, error: null });
     if (result.undo) {
       get().showToast(result.undo);
     }
+    void refreshSecondaryViews();
   };
 
   const runMutation = async (fn: () => Promise<MutationResult>) => {
@@ -155,6 +234,15 @@ export const useAppStore = create<AppState>((set, get) => {
     snapshot: null,
     insightsSnapshot: null,
     insightsLoading: false,
+    tasksView: null,
+    tasksFilter: 'all',
+    tasksCategoryFilter: 'all',
+    tasksGoalFilter: 'all',
+    tasksSearch: '',
+    calendarSnapshot: null,
+    calendarView: 'week',
+    calendarAnchorDate: formatLocalDate(new Date()),
+    calendarSearch: '',
     loading: false,
     error: null,
     toast: null,
@@ -164,6 +252,10 @@ export const useAppStore = create<AppState>((set, get) => {
       set({ route });
       if (route === 'insights') {
         void get().loadInsights(get().insightsAnchorDate);
+      } else if (route === 'tasks') {
+        void get().loadTasksView();
+      } else if (route === 'calendar') {
+        void get().loadCalendar();
       }
     },
     openModal: (activeModal) => set({ activeModal }),
@@ -214,6 +306,7 @@ export const useAppStore = create<AppState>((set, get) => {
           workspace: health.workspace,
           selectedDate: targetDate,
           insightsAnchorDate: targetDate,
+          calendarAnchorDate: targetDate,
           theme: snapshot.settings.theme,
           language: snapshot.settings.language,
           health,
@@ -260,6 +353,67 @@ export const useAppStore = create<AppState>((set, get) => {
       await get().loadInsights(referenceToday);
     },
 
+    loadTasksView: async (overrides) => {
+      const adapter = getPlatformAdapter();
+      if (!adapter) return;
+      const filter = overrides?.filter ?? get().tasksFilter;
+      const category = overrides?.category ?? get().tasksCategoryFilter;
+      const goalId = overrides?.goalId ?? get().tasksGoalFilter;
+      const search = overrides?.search ?? get().tasksSearch;
+      const today = get().workspace === 'demo' ? DEMO_ANCHOR_DATE : formatLocalDate(new Date());
+      set({
+        tasksFilter: filter,
+        tasksCategoryFilter: category,
+        tasksGoalFilter: goalId,
+        tasksSearch: search,
+      });
+      try {
+        const tasksView = await adapter.api.getTasksView({
+          today,
+          filter,
+          category,
+          goalId,
+          search,
+        });
+        set({ tasksView, error: null });
+      } catch (err) {
+        set({ error: err instanceof Error ? err.message : 'Failed to load tasks.' });
+      }
+    },
+
+    loadCalendar: async (overrides) => {
+      const adapter = getPlatformAdapter();
+      if (!adapter) return;
+      const anchorDate = overrides?.anchorDate ?? get().calendarAnchorDate;
+      const view = overrides?.view ?? get().calendarView;
+      const search = overrides?.search ?? get().calendarSearch;
+      set({ calendarAnchorDate: anchorDate, calendarView: view, calendarSearch: search });
+      try {
+        const calendarSnapshot = await adapter.api.getCalendarSnapshot({
+          anchorDate,
+          view,
+          search,
+        });
+        set({ calendarSnapshot, error: null });
+      } catch (err) {
+        set({ error: err instanceof Error ? err.message : 'Failed to load calendar.' });
+      }
+    },
+
+    shiftCalendar: async (delta) => {
+      const { calendarView, calendarAnchorDate } = get();
+      let nextDate = calendarAnchorDate;
+      if (calendarView === 'day') nextDate = addDays(calendarAnchorDate, delta);
+      else if (calendarView === 'week') nextDate = addDays(calendarAnchorDate, delta * 7);
+      else nextDate = addMonths(calendarAnchorDate, delta);
+      await get().loadCalendar({ anchorDate: nextDate });
+    },
+
+    openCalendarDay: (date) => {
+      set({ route: 'calendar', calendarView: 'day', calendarAnchorDate: date });
+      void get().loadCalendar({ anchorDate: date, view: 'day' });
+    },
+
     selectDate: async (date) => {
       const adapter = getPlatformAdapter();
       if (!adapter) return;
@@ -290,15 +444,22 @@ export const useAppStore = create<AppState>((set, get) => {
           workspace: nextMode,
           selectedDate: nextDate,
           insightsAnchorDate: nextDate,
+          calendarAnchorDate: nextDate,
           theme: snapshot.settings.theme,
           language: snapshot.settings.language,
           health,
           snapshot,
           insightsSnapshot: null,
+          tasksView: null,
+          calendarSnapshot: null,
           loading: false,
         });
         if (get().route === 'insights') {
           void get().loadInsights(nextDate);
+        } else if (get().route === 'tasks') {
+          void get().loadTasksView();
+        } else if (get().route === 'calendar') {
+          void get().loadCalendar({ anchorDate: nextDate });
         }
       } catch (err) {
         set({
@@ -379,6 +540,12 @@ export const useAppStore = create<AppState>((set, get) => {
       await runMutation(() => adapter.api.rescheduleTask({ date, id, targetDate: date }));
     },
 
+    scheduleTask: async (input) => {
+      const adapter = getPlatformAdapter();
+      if (!adapter) return;
+      await runMutation(() => adapter.api.scheduleTask({ date: get().selectedDate, ...input }));
+    },
+
     createHabit: async (input) => {
       const adapter = getPlatformAdapter();
       if (!adapter) return;
@@ -439,6 +606,12 @@ export const useAppStore = create<AppState>((set, get) => {
       await runMutation(() => adapter.api.createEvent({ date: get().selectedDate, ...input }));
     },
 
+    updateEvent: async (input) => {
+      const adapter = getPlatformAdapter();
+      if (!adapter) return;
+      await runMutation(() => adapter.api.updateEvent({ date: get().selectedDate, ...input }));
+    },
+
     deleteEvent: async (id) => {
       const adapter = getPlatformAdapter();
       if (!adapter) return;
@@ -467,6 +640,7 @@ export const useAppStore = create<AppState>((set, get) => {
       try {
         const snapshot = await adapter.api.applyUndo({ date: get().selectedDate, token });
         set({ snapshot, toast: null });
+        void refreshSecondaryViews();
         get().showToast({ messageKey: 'toast.undone' });
       } catch {
         get().showToast({ messageKey: 'toast.error' });

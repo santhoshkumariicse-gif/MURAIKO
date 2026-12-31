@@ -5,6 +5,8 @@ import { RoutePlaceholder } from './components/RoutePlaceholder';
 import { UndoToast } from './components/UndoToast';
 import { TodayDashboard } from './features/today/TodayDashboard';
 import { InsightsDashboard } from './features/insights/InsightsDashboard';
+import { TasksPage } from './features/tasks/TasksPage';
+import { CalendarPage } from './features/calendar/CalendarPage';
 import { useAppStore } from './stores/appStore';
 
 export default function App() {
@@ -16,6 +18,8 @@ export default function App() {
     snapshot,
     insightsSnapshot,
     insightsLoading,
+    tasksView,
+    calendarSnapshot,
     loading,
     error,
     toast,
@@ -87,6 +91,14 @@ export default function App() {
           </div>
         ) : route === 'today' && snapshot ? (
           <TodayDashboard snapshot={snapshot} language={language} />
+        ) : route === 'tasks' && tasksView ? (
+          <TasksPage
+            view={tasksView}
+            dayEvents={snapshot?.events ?? []}
+            language={language}
+          />
+        ) : route === 'calendar' && calendarSnapshot ? (
+          <CalendarPage snapshot={calendarSnapshot} language={language} />
         ) : route === 'insights' && insightsSnapshot ? (
           <InsightsDashboard
             snapshot={insightsSnapshot}
@@ -94,7 +106,9 @@ export default function App() {
             onShiftWeek={(d) => void shiftInsightsWeek(d)}
             onResetCurrentWeek={() => void resetInsightsToCurrentWeek()}
           />
-        ) : route === 'insights' && insightsLoading ? (
+        ) : (route === 'insights' && insightsLoading) ||
+          (route === 'tasks' && !tasksView) ||
+          (route === 'calendar' && !calendarSnapshot) ? (
           <div className="flex h-64 items-center justify-center text-[13px]" style={{ color: 'var(--text-secondary)' }}>
             MURAIKO…
           </div>

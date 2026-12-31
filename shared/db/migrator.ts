@@ -1,6 +1,12 @@
 import type { SyncSqlDriver } from '../platform/adapter';
 import { nowLocalTimestamp } from '../dates';
-import { ALL_MIGRATIONS, type Migration } from './migrations/001_initial';
+import { ALL_MIGRATIONS as MIGRATIONS_V1, type Migration } from './migrations/001_initial';
+import { MIGRATION_002_TASK_CATEGORY } from './migrations/002_task_category';
+
+export const CURRENT_ALL_MIGRATIONS: Migration[] = [
+  ...MIGRATIONS_V1,
+  MIGRATION_002_TASK_CATEGORY,
+];
 
 export function getCurrentSchemaVersion(driver: SyncSqlDriver): number {
   const table = driver.get<{ name: string }>(
@@ -16,7 +22,7 @@ export function getCurrentSchemaVersion(driver: SyncSqlDriver): number {
 
 export function runMigrations(
   driver: SyncSqlDriver,
-  migrations: Migration[] = ALL_MIGRATIONS,
+  migrations: Migration[] = CURRENT_ALL_MIGRATIONS,
 ): { applied: number[]; currentVersion: number } {
   // Ensure tracking table exists before reading version
   driver.exec(`

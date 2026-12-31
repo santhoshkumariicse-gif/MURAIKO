@@ -23,6 +23,7 @@
   --text-secondary: #a89e95;
   --text-tertiary: #6e655e;
   --text-accent: #f07638;
+  --text-danger: #fca5a5;
 
   --scrollbar-thumb: rgba(255, 240, 224, 0.14);
 }
@@ -45,6 +46,7 @@ html.light {
   --text-secondary: #62584f;
   --text-tertiary: #8d8278;
   --text-accent: #d85a1c;
+  --text-danger: #b91c1c;
 
   --scrollbar-thumb: rgba(28, 22, 18, 0.18);
 }
@@ -113,20 +115,22 @@ body {
   background-color: var(--bg-card-hover);
 }
 
-.muraiko-input {
-  width: 100%;
-  background-color: var(--bg-card-elevated);
-  color: var(--text-primary);
-  border: 1px solid var(--border-strong);
-  border-radius: 8px;
-  padding: 0.45rem 0.65rem;
-  font-size: 13px;
-  outline: none;
-  transition: border-color 140ms ease;
-}
+@layer components {
+  .muraiko-input {
+    width: 100%;
+    background-color: var(--bg-card-elevated);
+    color: var(--text-primary);
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    padding: 0.45rem 0.65rem;
+    font-size: 13px;
+    outline: none;
+    transition: border-color 140ms ease;
+  }
 
-.muraiko-input:focus {
-  border-color: var(--accent-primary);
+  .muraiko-input:focus {
+    border-color: var(--accent-primary);
+  }
 }
 
 .muraiko-scroll::-webkit-scrollbar {

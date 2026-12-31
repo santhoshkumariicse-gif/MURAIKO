@@ -76,3 +76,60 @@ export function computeFreeTimeSlots(
 
   return slots;
 }
+
+/** Returns true when two half-open intervals [startA, endA) and [startB, endB) overlap. */
+export function intervalsOverlap(
+  startA: number,
+  durationA: number,
+  startB: number,
+  durationB: number,
+): boolean {
+  const endA = startA + durationA;
+  const endB = startB + durationB;
+  return startA < endB && startB < endA;
+}
+
+/** Returns all existing events on the same date that overlap the given candidate window. */
+export function findConflictingEvents(
+  events: ScheduleEvent[],
+  candidate: { eventDate: string; startTime: string; durationMin: number; excludeId?: string },
+): ScheduleEvent[] {
+  const candStart = timeToMinutes(candidate.startTime);
+  return events.filter((e) => {
+    if (candidate.excludeId && e.id === candidate.excludeId) return false;
+    if (e.eventDate !== candidate.eventDate) return false;
+    return intervalsOverlap(candStart, candidate.durationMin, timeToMinutes(e.startTime), e.durationMin);
+  });
+}
+
+/** Returns the set of event IDs that overlap at least one other event on the same date. */
+export function detectConflictEventIds(events: ScheduleEvent[]): string[] {
+  const byDate = new Map<string, ScheduleEvent[]>();
+  for (const evt of events) {
+    const bucket = byDate.get(evt.eventDate) ?? [];
+    bucket.push(evt);
+    byDate.set(evt.eventDate, bucket);
+  }
+
+  const conflicts = new Set<string>();
+  for (const dayEvents of byDate.values()) {
+    const sorted = [...dayEvents].sort(
+      (a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime),
+    );
+    for (let i = 0; i < sorted.length; i += 1) {
+      const a = sorted[i];
+      const startA = timeToMinutes(a.startTime);
+      for (let j = i + 1; j < sorted.length; j += 1) {
+        const b = sorted[j];
+        const startB = timeToMinutes(b.startTime);
+        if (startB >= startA + a.durationMin) break;
+        if (intervalsOverlap(startA, a.durationMin, startB, b.durationMin)) {
+          conflicts.add(a.id);
+          conflicts.add(b.id);
+        }
+      }
+    }
+  }
+
+  return Array.from(conflicts);
+}

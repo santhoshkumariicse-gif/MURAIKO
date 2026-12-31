@@ -18,6 +18,27 @@ export const languageModeSchema = z.enum(['en', 'ta']);
 
 export const eventCategorySchema = z.enum(['Health', 'Work', 'Social', 'Learning', 'Personal']);
 
+export const taskCategorySchema = z.enum([
+  'Personal',
+  'Work',
+  'Health',
+  'Learning',
+  'Travel',
+  'General',
+]);
+
+export const taskFilterSchema = z.enum([
+  'all',
+  'today',
+  'upcoming',
+  'overdue',
+  'topThree',
+  'inbox',
+  'completed',
+]);
+
+export const calendarViewSchema = z.enum(['day', 'week', 'month']);
+
 export const getTodaySnapshotInputSchema = z.object({
   date: isoDateSchema,
 });
@@ -44,8 +65,12 @@ export const createTaskInputSchema = z.object({
   date: isoDateSchema,
   title: z.string().trim().min(1).max(200),
   notes: z.string().trim().max(2000).optional(),
-  scheduledDate: isoDateSchema.optional(),
-  dueDate: isoDateSchema.optional(),
+  scheduledDate: isoDateSchema.nullable().optional(),
+  dueDate: isoDateSchema.nullable().optional(),
+  scheduledTime: hhmmTimeSchema.nullable().optional(),
+  durationMin: z.number().int().min(5).max(720).nullable().optional(),
+  priority: z.union([z.literal(0), z.literal(1)]).optional(),
+  category: taskCategorySchema.optional(),
   isTopThree: z.boolean().optional(),
   goalId: idSchema.nullable().optional(),
 });
@@ -57,6 +82,10 @@ export const updateTaskInputSchema = z.object({
   notes: z.string().trim().max(2000).optional(),
   scheduledDate: isoDateSchema.nullable().optional(),
   dueDate: isoDateSchema.nullable().optional(),
+  scheduledTime: hhmmTimeSchema.nullable().optional(),
+  durationMin: z.number().int().min(5).max(720).nullable().optional(),
+  priority: z.union([z.literal(0), z.literal(1)]).optional(),
+  category: taskCategorySchema.optional(),
   isTopThree: z.boolean().optional(),
   goalId: idSchema.nullable().optional(),
 });
@@ -167,6 +196,40 @@ export const getInsightsSnapshotInputSchema = z.object({
   referenceToday: isoDateSchema,
 });
 
+export const getTasksViewInputSchema = z.object({
+  today: isoDateSchema,
+  filter: taskFilterSchema.optional(),
+  category: z.union([z.literal('all'), taskCategorySchema]).optional(),
+  goalId: z.string().trim().max(120).optional(),
+  search: z.string().trim().max(120).optional(),
+});
+
+export const getCalendarSnapshotInputSchema = z.object({
+  anchorDate: isoDateSchema,
+  view: calendarViewSchema,
+  search: z.string().trim().max(120).optional(),
+});
+
+export const updateEventInputSchema = z.object({
+  date: isoDateSchema,
+  id: idSchema,
+  title: z.string().trim().min(1).max(160).optional(),
+  eventDate: isoDateSchema.optional(),
+  startTime: hhmmTimeSchema.optional(),
+  durationMin: z.number().int().min(5).max(720).optional(),
+  category: eventCategorySchema.optional(),
+  notes: z.string().trim().max(1000).optional(),
+});
+
+export const scheduleTaskInputSchema = z.object({
+  date: isoDateSchema,
+  taskId: idSchema,
+  eventDate: isoDateSchema,
+  startTime: hhmmTimeSchema,
+  durationMin: z.number().int().min(5).max(720),
+  category: eventCategorySchema.optional(),
+});
+
 export const IPC_CHANNELS = {
   APP_HEALTH: 'app:health',
   WORKSPACE_GET: 'workspace:get',
@@ -175,11 +238,14 @@ export const IPC_CHANNELS = {
   SETTINGS_UPDATE: 'settings:update',
   TODAY_GET_SNAPSHOT: 'today:getSnapshot',
   INSIGHTS_GET_SNAPSHOT: 'insights:getSnapshot',
+  TASKS_GET_VIEW: 'tasks:getView',
+  CALENDAR_GET_SNAPSHOT: 'calendar:getSnapshot',
   TASK_CREATE: 'task:create',
   TASK_UPDATE: 'task:update',
   TASK_TOGGLE: 'task:toggle',
   TASK_DELETE: 'task:delete',
   TASK_RESCHEDULE: 'task:reschedule',
+  TASK_SCHEDULE: 'task:schedule',
   HABIT_CREATE: 'habit:create',
   HABIT_DELETE: 'habit:delete',
   HABIT_TOGGLE: 'habit:toggle',
@@ -189,6 +255,7 @@ export const IPC_CHANNELS = {
   GOAL_CREATE: 'goal:create',
   GOAL_UPDATE_PROGRESS: 'goal:updateProgress',
   EVENT_CREATE: 'event:create',
+  EVENT_UPDATE: 'event:update',
   EVENT_DELETE: 'event:delete',
   JOURNAL_ADD: 'journal:add',
   FINANCE_ADD_TRANSACTION: 'finance:addTransaction',

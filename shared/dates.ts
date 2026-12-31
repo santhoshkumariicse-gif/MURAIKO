@@ -39,6 +39,27 @@ export function getMonthPrefix(isoDate: string): string {
   return isoDate.slice(0, 7);
 }
 
+/** Shifts a local YYYY-MM-DD date by `deltaMonths`, clamping day to end of target month. */
+export function addMonths(isoDate: string, deltaMonths: number): string {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const targetFirst = new Date(y, m - 1 + deltaMonths, 1, 12, 0, 0, 0);
+  const lastDay = new Date(targetFirst.getFullYear(), targetFirst.getMonth() + 1, 0).getDate();
+  targetFirst.setDate(Math.min(d, lastDay));
+  return formatLocalDate(targetFirst);
+}
+
+/**
+ * Returns a 42-day (6×7) local calendar grid covering the month containing `isoDate`,
+ * properly handling year transitions and leap years.
+ */
+export function getMonthGridDates(isoDate: string, weekStartsOn: 0 | 1 = 0): string[] {
+  const [y, m] = isoDate.split('-').map(Number);
+  const firstOfMonth = formatLocalDate(new Date(y, m - 1, 1, 12, 0, 0, 0));
+  const firstWeek = getCalendarWeek(firstOfMonth, weekStartsOn);
+  const gridStart = firstWeek[0];
+  return Array.from({ length: 42 }, (_, i) => addDays(gridStart, i));
+}
+
 const WEEKDAY_SHORT = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'] as const;
 const WEEKDAY_SINGLE = ['S', 'M', 'T', 'W', 'T', 'F', 'S'] as const;
 

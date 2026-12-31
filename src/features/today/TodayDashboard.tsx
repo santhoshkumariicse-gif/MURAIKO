@@ -20,6 +20,7 @@ export function TodayDashboard({ snapshot, language }: TodayDashboardProps) {
   const {
     selectDate,
     setRoute,
+    openCalendarDay,
     openModal,
     createTask,
     updateTask,
@@ -136,7 +137,7 @@ export function TodayDashboard({ snapshot, language }: TodayDashboardProps) {
         onAddEvent={() => openModal('addEvent')}
         onDeleteEvent={(id) => void deleteEvent(id)}
         onFindFreeTime={() => openModal('freeTime')}
-        onOpenDay={() => setRoute('calendar')}
+        onOpenDay={() => openCalendarDay(snapshot.date)}
       />
 
       <TodayModals snapshot={snapshot} sleepTargetDate={sleepTargetDate} />

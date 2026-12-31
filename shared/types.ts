@@ -8,6 +8,19 @@ export type LanguageMode = 'en' | 'ta';
 
 export type EventCategory = 'Health' | 'Work' | 'Social' | 'Learning' | 'Personal';
 
+export type TaskCategory = 'Personal' | 'Work' | 'Health' | 'Learning' | 'Travel' | 'General';
+
+export type TaskFilterId =
+  | 'all'
+  | 'today'
+  | 'upcoming'
+  | 'overdue'
+  | 'topThree'
+  | 'inbox'
+  | 'completed';
+
+export type CalendarViewMode = 'day' | 'week' | 'month';
+
 export interface AppSettings {
   userName: string;
   userInitials: string;
@@ -47,6 +60,7 @@ export interface TaskRecord {
   durationMin: number | null;
   priority: 0 | 1;
   isTopThree: boolean;
+  category: TaskCategory;
   goalId: string | null;
   completed: boolean;
   completedAt: string | null;
@@ -247,4 +261,27 @@ export interface InsightsSnapshot {
   highlights: ReviewHighlight[];
   weeklyBrief: WeeklyBriefSummary;
   lastFullWeekBrief: WeeklyBriefSummary;
+}
+
+export interface TasksViewSnapshot {
+  workspace: WorkspaceMode;
+  today: string;
+  counts: Record<TaskFilterId, number>;
+  tasks: TaskRecord[];
+  goals: Array<{ id: string; title: string }>;
+}
+
+export interface CalendarSnapshot {
+  workspace: WorkspaceMode;
+  view: CalendarViewMode;
+  anchorDate: string;
+  rangeStart: string;
+  rangeEnd: string;
+  weekStartsOn: 0 | 1;
+  events: ScheduleEvent[];
+  tasks: TaskRecord[];
+  unscheduledTasks: TaskRecord[];
+  conflictEventIds: string[];
+  freeTimeSlots: FreeTimeSlot[];
+  gridDates: string[];
 }

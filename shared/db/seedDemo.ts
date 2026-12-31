@@ -221,6 +221,12 @@ export function seedDemoWorkspace(driver: SyncSqlDriver): void {
 
   // Populate 6-week historical data for Insights (idempotent, never alters Jan 6 tasks/metrics)
   seedDemoHistory(driver);
+
+  // Assign sensible categories to seeded demo tasks (idempotent)
+  driver.run("UPDATE tasks SET category = 'Work' WHERE id IN ('task-1','task-4','task-ov-4') AND category = 'Personal'");
+  driver.run("UPDATE tasks SET category = 'Travel' WHERE id IN ('task-2','task-5','task-ov-1') AND category = 'Personal'");
+  driver.run("UPDATE tasks SET category = 'Learning' WHERE id IN ('task-3','task-ov-3') AND category = 'Personal'");
+  driver.run("UPDATE tasks SET category = 'General' WHERE id = 'task-ov-2' AND category = 'Personal'");
 }
 
 /**

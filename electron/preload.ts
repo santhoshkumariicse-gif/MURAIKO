@@ -14,12 +14,15 @@ const muraikoApi: MuraikoApi = {
   updateSettings: (patch) => ipcRenderer.invoke('settings:update', patch),
   getTodaySnapshot: (date) => ipcRenderer.invoke('today:getSnapshot', { date }),
   getInsightsSnapshot: (input) => ipcRenderer.invoke('insights:getSnapshot', input),
+  getTasksView: (input) => ipcRenderer.invoke('tasks:getView', input),
+  getCalendarSnapshot: (input) => ipcRenderer.invoke('calendar:getSnapshot', input),
 
   createTask: (input) => ipcRenderer.invoke('task:create', input),
   updateTask: (input) => ipcRenderer.invoke('task:update', input),
   toggleTask: (input) => ipcRenderer.invoke('task:toggle', input),
   deleteTask: (input) => ipcRenderer.invoke('task:delete', input),
   rescheduleTask: (input) => ipcRenderer.invoke('task:reschedule', input),
+  scheduleTask: (input) => ipcRenderer.invoke('task:schedule', input),
 
   createHabit: (input) => ipcRenderer.invoke('habit:create', input),
   deleteHabit: (input) => ipcRenderer.invoke('habit:delete', input),
@@ -33,6 +36,7 @@ const muraikoApi: MuraikoApi = {
   updateGoalProgress: (input) => ipcRenderer.invoke('goal:updateProgress', input),
 
   createEvent: (input) => ipcRenderer.invoke('event:create', input),
+  updateEvent: (input) => ipcRenderer.invoke('event:update', input),
   deleteEvent: (input) => ipcRenderer.invoke('event:delete', input),
 
   addJournalEntry: (input) => ipcRenderer.invoke('journal:add', input),

@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import type { EventCategory, MutationResult, TodaySnapshot } from '../../shared/types';
+import type { EventCategory, MutationResult, TaskCategory, TodaySnapshot } from '../../shared/types';
 import { nowLocalTimestamp } from '../../shared/dates';
 import type { DatabaseManager } from '../db/databaseManager';
 import { getSettings, getTodaySnapshot } from './todayService';
@@ -125,8 +125,12 @@ export function createTask(
     date: string;
     title: string;
     notes?: string;
-    scheduledDate?: string;
-    dueDate?: string;
+    scheduledDate?: string | null;
+    dueDate?: string | null;
+    scheduledTime?: string | null;
+    durationMin?: number | null;
+    priority?: 0 | 1;
+    category?: TaskCategory;
     isTopThree?: boolean;
     goalId?: string | null;
   },
@@ -135,26 +139,32 @@ export function createTask(
   const workspace = dbManager.getWorkspace();
   const id = `task-${crypto.randomUUID()}`;
   const ts = nowLocalTimestamp();
-  const schedDate = input.scheduledDate ?? input.date;
-  const dueDate = input.dueDate ?? schedDate;
-  const maxOrder =
-    driver.get<{ max_o: number | null }>(
-      'SELECT MAX(sort_order) AS max_o FROM tasks WHERE scheduled_date = ?',
-      [schedDate],
-    )?.max_o ?? -1;
+  const schedDate = input.scheduledDate === undefined ? input.date : input.scheduledDate;
+  const dueDate = input.dueDate === undefined ? schedDate : input.dueDate;
+  const category = input.category ?? 'Personal';
+  const priority = input.priority ?? (input.isTopThree ? 1 : 0);
+  const maxOrder = schedDate
+    ? (driver.get<{ max_o: number | null }>(
+        'SELECT MAX(sort_order) AS max_o FROM tasks WHERE scheduled_date = ?',
+        [schedDate],
+      )?.max_o ?? -1)
+    : 0;
 
   driver.run(
     `INSERT INTO tasks
-     (id, title, notes, scheduled_date, due_date, priority, is_top_three, goal_id, completed, sort_order, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`,
+     (id, title, notes, scheduled_date, due_date, scheduled_time, duration_min, priority, is_top_three, category, goal_id, completed, sort_order, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`,
     [
       id,
       input.title,
       input.notes ?? '',
       schedDate,
       dueDate,
+      input.scheduledTime ?? null,
+      input.durationMin ?? null,
+      priority,
       input.isTopThree ? 1 : 0,
-      input.isTopThree ? 1 : 0,
+      category,
       input.goalId ?? null,
       maxOrder + 1,
       ts,
@@ -182,6 +192,10 @@ export function updateTask(
     notes?: string;
     scheduledDate?: string | null;
     dueDate?: string | null;
+    scheduledTime?: string | null;
+    durationMin?: number | null;
+    priority?: 0 | 1;
+    category?: TaskCategory;
     isTopThree?: boolean;
     goalId?: string | null;
   },
@@ -197,14 +211,25 @@ export function updateTask(
   }
 
   const ts = nowLocalTimestamp();
+  const nextIsTop = input.isTopThree !== undefined ? (input.isTopThree ? 1 : 0) : (prev.is_top_three as number);
+  const nextPriority =
+    input.priority !== undefined
+      ? input.priority
+      : input.isTopThree !== undefined
+        ? (input.isTopThree ? 1 : 0)
+        : (prev.priority as number);
+
   driver.run(
     `UPDATE tasks SET
        title = ?,
        notes = ?,
        scheduled_date = ?,
        due_date = ?,
+       scheduled_time = ?,
+       duration_min = ?,
        is_top_three = ?,
        priority = ?,
+       category = ?,
        goal_id = ?,
        updated_at = ?
      WHERE id = ?`,
@@ -213,8 +238,11 @@ export function updateTask(
       input.notes ?? (prev.notes as string),
       input.scheduledDate !== undefined ? input.scheduledDate : (prev.scheduled_date as string | null),
       input.dueDate !== undefined ? input.dueDate : (prev.due_date as string | null),
-      input.isTopThree !== undefined ? (input.isTopThree ? 1 : 0) : (prev.is_top_three as number),
-      input.isTopThree !== undefined ? (input.isTopThree ? 1 : 0) : (prev.priority as number),
+      input.scheduledTime !== undefined ? input.scheduledTime : (prev.scheduled_time as string | null),
+      input.durationMin !== undefined ? input.durationMin : (prev.duration_min as number | null),
+      nextIsTop,
+      nextPriority,
+      input.category ?? ((prev.category as string | null) ?? 'Personal'),
       input.goalId !== undefined ? input.goalId : (prev.goal_id as string | null),
       ts,
       input.id,
@@ -225,15 +253,19 @@ export function updateTask(
     driver.run(
       `UPDATE tasks SET
          title = ?, notes = ?, scheduled_date = ?, due_date = ?,
-         is_top_three = ?, priority = ?, goal_id = ?, updated_at = ?
+         scheduled_time = ?, duration_min = ?, is_top_three = ?,
+         priority = ?, category = ?, goal_id = ?, updated_at = ?
        WHERE id = ?`,
       [
         prev.title,
         prev.notes,
         prev.scheduled_date,
         prev.due_date,
+        prev.scheduled_time,
+        prev.duration_min,
         prev.is_top_three,
         prev.priority,
+        prev.category ?? 'Personal',
         prev.goal_id,
         prev.updated_at,
         input.id,
@@ -312,8 +344,8 @@ export function deleteTask(
   const token = undoManager.record(workspace, () => {
     driver.run(
       `INSERT OR REPLACE INTO tasks
-       (id, title, notes, scheduled_date, due_date, scheduled_time, duration_min, priority, is_top_three, goal_id, completed, completed_at, sort_order, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       (id, title, notes, scheduled_date, due_date, scheduled_time, duration_min, priority, is_top_three, category, goal_id, completed, completed_at, sort_order, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         prev.id,
         prev.title,
@@ -324,6 +356,7 @@ export function deleteTask(
         prev.duration_min,
         prev.priority,
         prev.is_top_three,
+        prev.category ?? 'Personal',
         prev.goal_id,
         prev.completed,
         prev.completed_at,
@@ -785,6 +818,201 @@ export function createEvent(
   return {
     snapshot: getTodaySnapshot(dbManager, input.date),
     undo: { token, messageKey: 'toast.eventAdded', messageParams: { title: input.title } },
+  };
+}
+
+export function updateEvent(
+  dbManager: DatabaseManager,
+  undoManager: UndoManager,
+  input: {
+    date: string;
+    id: string;
+    title?: string;
+    eventDate?: string;
+    startTime?: string;
+    durationMin?: number;
+    category?: EventCategory;
+    notes?: string;
+  },
+): MutationResult {
+  const driver = dbManager.getDriver();
+  const workspace = dbManager.getWorkspace();
+  const prev = driver.get<Record<string, string | number | null>>(
+    'SELECT * FROM schedule_events WHERE id = ?',
+    [input.id],
+  );
+  if (!prev) {
+    return { snapshot: getTodaySnapshot(dbManager, input.date) };
+  }
+
+  const ts = nowLocalTimestamp();
+  driver.run(
+    `UPDATE schedule_events SET
+       title = ?, event_date = ?, start_time = ?, duration_min = ?, category = ?, notes = ?, updated_at = ?
+     WHERE id = ?`,
+    [
+      input.title ?? (prev.title as string),
+      input.eventDate ?? (prev.event_date as string),
+      input.startTime ?? (prev.start_time as string),
+      input.durationMin ?? (prev.duration_min as number),
+      input.category ?? (prev.category as string),
+      input.notes ?? (prev.notes as string),
+      ts,
+      input.id,
+    ],
+  );
+
+  const token = undoManager.record(workspace, () => {
+    driver.run(
+      `UPDATE schedule_events SET
+         title = ?, event_date = ?, start_time = ?, duration_min = ?, category = ?, notes = ?, updated_at = ?
+       WHERE id = ?`,
+      [
+        prev.title,
+        prev.event_date,
+        prev.start_time,
+        prev.duration_min,
+        prev.category,
+        prev.notes,
+        prev.updated_at,
+        input.id,
+      ],
+    );
+  });
+
+  return {
+    snapshot: getTodaySnapshot(dbManager, input.date),
+    undo: { token, messageKey: 'toast.eventUpdated' },
+  };
+}
+
+/**
+ * Atomically schedules a task onto the Calendar:
+ *   1. Updates task scheduled_date, scheduled_time, duration_min, due_date (if empty).
+ *   2. Upserts (updates if already linked, otherwise inserts) a single linked schedule_event
+ *      to prevent duplicate event records for the same task.
+ */
+export function scheduleTaskOnCalendar(
+  dbManager: DatabaseManager,
+  undoManager: UndoManager,
+  input: {
+    date: string;
+    taskId: string;
+    eventDate: string;
+    startTime: string;
+    durationMin: number;
+    category?: EventCategory;
+  },
+): MutationResult {
+  const driver = dbManager.getDriver();
+  const workspace = dbManager.getWorkspace();
+  const task = driver.get<Record<string, string | number | null>>(
+    'SELECT * FROM tasks WHERE id = ?',
+    [input.taskId],
+  );
+  if (!task) {
+    return { snapshot: getTodaySnapshot(dbManager, input.date) };
+  }
+
+  const ts = nowLocalTimestamp();
+  let existingEvent: Record<string, string | number | null> | undefined;
+  let createdEventId: string | null = null;
+  const resolvedCategory: EventCategory =
+    input.category ??
+    (['Health', 'Work', 'Social', 'Learning', 'Personal'].includes(String(task.category))
+      ? (task.category as EventCategory)
+      : 'Work');
+
+  driver.transaction(() => {
+    existingEvent = driver.get<Record<string, string | number | null>>(
+      'SELECT * FROM schedule_events WHERE task_id = ? LIMIT 1',
+      [input.taskId],
+    );
+
+    driver.run(
+      `UPDATE tasks SET
+         scheduled_date = ?,
+         due_date = COALESCE(due_date, ?),
+         scheduled_time = ?,
+         duration_min = ?,
+         updated_at = ?
+       WHERE id = ?`,
+      [input.eventDate, input.eventDate, input.startTime, input.durationMin, ts, input.taskId],
+    );
+
+    if (existingEvent) {
+      driver.run(
+        `UPDATE schedule_events SET
+           title = ?, event_date = ?, start_time = ?, duration_min = ?, category = ?, updated_at = ?
+         WHERE id = ?`,
+        [
+          task.title,
+          input.eventDate,
+          input.startTime,
+          input.durationMin,
+          resolvedCategory,
+          ts,
+          existingEvent.id,
+        ],
+      );
+    } else {
+      createdEventId = `evt-${crypto.randomUUID()}`;
+      driver.run(
+        `INSERT INTO schedule_events
+         (id, title, event_date, start_time, duration_min, category, notes, task_id, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          createdEventId,
+          task.title,
+          input.eventDate,
+          input.startTime,
+          input.durationMin,
+          resolvedCategory,
+          task.notes ?? '',
+          input.taskId,
+          ts,
+          ts,
+        ],
+      );
+    }
+  });
+
+  const token = undoManager.record(workspace, () => {
+    driver.transaction(() => {
+      driver.run(
+        `UPDATE tasks SET
+           scheduled_date = ?, due_date = ?, scheduled_time = ?, duration_min = ?, updated_at = ?
+         WHERE id = ?`,
+        [task.scheduled_date, task.due_date, task.scheduled_time, task.duration_min, task.updated_at, input.taskId],
+      );
+      if (existingEvent) {
+        driver.run(
+          `UPDATE schedule_events SET
+             title = ?, event_date = ?, start_time = ?, duration_min = ?, category = ?, updated_at = ?
+           WHERE id = ?`,
+          [
+            existingEvent.title,
+            existingEvent.event_date,
+            existingEvent.start_time,
+            existingEvent.duration_min,
+            existingEvent.category,
+            existingEvent.updated_at,
+            existingEvent.id,
+          ],
+        );
+      } else if (createdEventId) {
+        driver.run('DELETE FROM schedule_events WHERE id = ?', [createdEventId]);
+      }
+    });
+  });
+
+  return {
+    snapshot: getTodaySnapshot(dbManager, input.date),
+    undo: {
+      token,
+      messageKey: 'toast.taskScheduled',
+      messageParams: { title: task.title as string },
+    },
   };
 }
 
