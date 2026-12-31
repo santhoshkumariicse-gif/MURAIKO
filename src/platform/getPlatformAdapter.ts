@@ -3,6 +3,10 @@ import type {
   NotificationDriver,
   PlatformAdapter,
 } from '@shared/platform/adapter';
+import { AsyncDatabaseManager } from '@shared/db/asyncDatabaseManager';
+import { createAsyncMuraikoApi } from '@shared/services/createAsyncMuraikoApi';
+import { CapacitorSqliteDriver } from './capacitorSqliteDriver';
+import { detectPlatform } from './detectPlatform';
 
 const webNotifications: NotificationDriver = {
   async requestPermission() {
@@ -11,7 +15,7 @@ const webNotifications: NotificationDriver = {
     return res === 'granted' ? 'granted' : 'denied';
   },
   async schedule(payload) {
-    // Phase 5 wires persistent offline reminder scheduling (Electron main / Android AlarmManager)
+    // Persistent reminder scheduling is outside Phase 5B scope.
     void payload;
   },
   async cancel(id) {
@@ -33,13 +37,36 @@ const webBackup: BackupDriver = {
   },
 };
 
+let androidAdapterSingleton: PlatformAdapter | null = null;
+let androidDbManagerSingleton: AsyncDatabaseManager | null = null;
+
+function getOrCreateAndroidAdapter(): PlatformAdapter {
+  if (androidAdapterSingleton) return androidAdapterSingleton;
+
+  androidDbManagerSingleton = new AsyncDatabaseManager(
+    (mode) => CapacitorSqliteDriver.openForWorkspace(mode),
+    'personal',
+  );
+
+  androidAdapterSingleton = {
+    kind: 'android',
+    api: createAsyncMuraikoApi(androidDbManagerSingleton, 'android'),
+    notifications: webNotifications,
+    backup: webBackup,
+  };
+  return androidAdapterSingleton;
+}
+
 /**
- * Returns the active PlatformAdapter.
- * - Windows (Electron): uses typed contextBridge `window.muraiko` backed by better-sqlite3.
- * - Android (Capacitor): will plug in `@capacitor-community/sqlite` adapter in Phase 8.
+ * Returns the active PlatformAdapter based strictly on `detectPlatform()`.
+ * - Electron (Windows): typed contextBridge `window.muraiko` backed by better-sqlite3.
+ * - Capacitor (Android): native `@capacitor-community/sqlite` via shared async core.
+ *   Never accesses `window.muraiko` or Electron IPC inside Android WebView.
+ * - Standalone browser: returns `null`.
  */
 export function getPlatformAdapter(): PlatformAdapter | null {
-  if (typeof window !== 'undefined' && window.muraiko) {
+  const platform = detectPlatform();
+  if (platform === 'electron' && typeof window !== 'undefined' && window.muraiko) {
     return {
       kind: 'windows',
       api: window.muraiko,
@@ -47,5 +74,14 @@ export function getPlatformAdapter(): PlatformAdapter | null {
       backup: webBackup,
     };
   }
+  if (platform === 'capacitor-android') {
+    return getOrCreateAndroidAdapter();
+  }
   return null;
+}
+
+export async function closeAndroidDatabase(): Promise<void> {
+  if (androidDbManagerSingleton) {
+    await androidDbManagerSingleton.closeAll();
+  }
 }

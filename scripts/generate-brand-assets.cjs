@@ -244,9 +244,9 @@ app.whenReady().then(async () => {
   fs.writeFileSync(icoPath, icoBuf);
   inventory.push({ file: path.relative(ROOT, icoPath), sizes: icoSizes, bytes: icoBuf.length });
 
-  // 4. Desktop splash artwork (1280x720, 24-bit RGB PNG, tight 588x128 wordmark ratio)
+  // 4. Desktop splash artwork (1280x720, 24-bit RGB PNG, tight 630x128 MURAIKAL wordmark ratio)
   savePng(path.join(BRAND_DIR, 'muraiko-splash.png'), toRgb24Png(await renderPng({
-    width: 1280, height: 720, drawWidth: 515, drawHeight: 112, background: OBSIDIAN, src: wordmarkDataUri,
+    width: 1280, height: 720, drawWidth: 532, drawHeight: 108, background: OBSIDIAN, src: wordmarkDataUri,
   })));
 
   // 5. Android adaptive launcher foregrounds (strict 66/108 safe zone -> ~0.62 scale)
@@ -280,9 +280,9 @@ app.whenReady().then(async () => {
     }));
   }
 
-  // 7. Android splash screen (1080x1920, 24-bit RGB PNG, tight 588x128 wordmark ratio)
+  // 7. Android splash screen (1080x1920, 24-bit RGB PNG, tight 630x128 MURAIKAL wordmark ratio)
   savePng(path.join(ANDROID_RES, 'drawable', 'splash.png'), toRgb24Png(await renderPng({
-    width: 1080, height: 1920, drawWidth: 698, drawHeight: 152, background: OBSIDIAN, src: wordmarkDataUri,
+    width: 1080, height: 1920, drawWidth: 728, drawHeight: 148, background: OBSIDIAN, src: wordmarkDataUri,
   })));
 
   // 8. Mirror SVG to src/assets/brand/ & public/favicon.svg
@@ -306,7 +306,7 @@ app.whenReady().then(async () => {
       let x = 40;
       ctx.fillStyle = '#F2F4F7';
       ctx.font = 'bold 14px Inter, Segoe UI, sans-serif';
-      ctx.fillText('MURAIKO Interlock — Scale & Adaptive Mask Verification', 40, 32);
+      ctx.fillText('MURAIKAL Interlock — Scale & Adaptive Mask Verification', 40, 32);
       for (const s of sizes) {
         const y = 70 + (256 - s) / 2;
         ctx.fillStyle = '#0D0B0A';

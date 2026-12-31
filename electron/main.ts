@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { app, BrowserWindow, session } from 'electron';
 import { DatabaseManager } from './db/databaseManager';
+import { resolveAndMigrateUserData } from './db/userDataMigration';
 import { registerIpcHandlers } from './ipc/handlers';
 
 let dbManager: DatabaseManager | null = null;
@@ -54,7 +55,7 @@ function createWindow(): BrowserWindow {
     minWidth: 960,
     minHeight: 640,
     backgroundColor: '#0D0B0A',
-    title: 'MURAIKO',
+    title: 'MURAIKAL',
     icon: iconPath,
     autoHideMenuBar: true,
     webPreferences: {
@@ -83,13 +84,21 @@ function createWindow(): BrowserWindow {
 }
 
 app.whenReady().then(() => {
-  app.setName('MURAIKO');
+  app.setName('MURAIKAL');
+  // Safely resolve and migrate pre-rebrand %APPDATA%\MURAIKO data without overwriting or deleting legacy files.
+  const migration = resolveAndMigrateUserData(app.getPath('appData'), 'MURAIKO', 'MURAIKAL');
+  app.setPath('userData', migration.targetDir);
+  if (migration.warnings.length > 0) {
+    for (const w of migration.warnings) {
+      process.stderr.write(`[MURAIKAL userData] ${w}\n`);
+    }
+  }
   if (process.platform === 'win32') {
-    app.setAppUserModelId('com.muraiko.app');
+    app.setAppUserModelId('com.muraikal.app');
   }
   installOfflineGuards();
 
-  // Default to isolated personal DB in %APPDATA%\MURAIKO\
+  // Default to isolated personal DB in userData directory.
   // Users can explicitly switch to Demo mode from the TopNav pill.
   dbManager = new DatabaseManager(app.getPath('userData'), 'personal');
   registerIpcHandlers(dbManager, () => blockedExternalRequests);

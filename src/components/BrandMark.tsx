@@ -8,7 +8,7 @@ interface BrandMarkProps {
 }
 
 /**
- * Approved MURAIKO Interlock brand mark (bundled locally offline).
+ * Approved MURAIKAL Interlock brand mark (bundled locally offline).
  * No outer glow, no wordmark inside icon, no 2027 badge.
  */
 export function BrandMark({ variant = 'compact', size = 24, className = '' }: BrandMarkProps) {
@@ -17,7 +17,7 @@ export function BrandMark({ variant = 'compact', size = 24, className = '' }: Br
       <span className={`muraiko-brand-chip ${className}`}>
         <img
           src={muraikoLogo}
-          alt="MURAIKO"
+          alt="MURAIKAL"
           width={size}
           height={size}
           draggable={false}
@@ -31,7 +31,7 @@ export function BrandMark({ variant = 'compact', size = 24, className = '' }: Br
     return (
       <img
         src={muraikoWordmark}
-        alt="MURAIKO"
+        alt="MURAIKAL"
         height={size}
         draggable={false}
         style={{ height: `${size}px`, width: 'auto' }}
@@ -54,7 +54,7 @@ export function BrandMark({ variant = 'compact', size = 24, className = '' }: Br
         />
       </span>
       <span className="text-[15px] font-bold tracking-[0.04em] text-[var(--text-primary)]">
-        MURAIKO
+        MURAIKAL
       </span>
     </div>
   );

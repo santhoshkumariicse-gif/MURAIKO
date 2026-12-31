@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">MURAIKAL</string>
+    <string name="title_activity_main">MURAIKAL</string>
+    <string name="package_name">com.muraikal.app</string>
+    <string name="custom_url_scheme">com.muraikal.app</string>
+</resources>

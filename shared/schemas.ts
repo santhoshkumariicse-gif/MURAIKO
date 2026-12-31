@@ -58,6 +58,9 @@ export const updateSettingsInputSchema = z
     moveGoalMinutes: z.number().int().min(5).max(300).optional(),
     currency: z.string().trim().min(3).max(3).optional(),
     weekStartsOn: z.union([z.literal(0), z.literal(1)]).optional(),
+    onboardingCompleted: z.boolean().optional(),
+    privacyPolicyAcceptedVersion: z.string().trim().min(1).max(20).nullable().optional(),
+    privacyPolicyAcceptedAt: z.string().trim().min(1).max(60).nullable().optional(),
   })
   .strict();
 

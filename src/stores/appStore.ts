@@ -16,8 +16,11 @@ import type {
   UndoDescriptor,
   WorkspaceMode,
 } from '@shared/types';
-import { addDays, addMonths, formatLocalDate } from '@shared/dates';
+import { addDays, addMonths, formatLocalDate, nowLocalTimestamp } from '@shared/dates';
 import { DEMO_ANCHOR_DATE } from '@shared/db/seedDemo';
+import { PRIVACY_POLICY_VERSION } from '@shared/privacy';
+import { detectPlatform } from '@/platform/detectPlatform';
+import { syncAndroidStatusBar } from '@/platform/androidShell';
 import { getPlatformAdapter } from '@/platform/getPlatformAdapter';
 
 export interface ActiveToast {
@@ -111,6 +114,10 @@ interface AppState {
   switchWorkspace: (mode: WorkspaceMode) => Promise<void>;
   toggleTheme: () => Promise<void>;
   toggleLanguage: () => Promise<void>;
+  completeOnboarding: (payload: { name: string; acknowledgedPolicy: boolean }) => Promise<void>;
+  skipOnboarding: () => Promise<void>;
+  updateUserName: (name: string) => Promise<void>;
+  acknowledgePrivacyPolicy: () => Promise<void>;
 
   createTask: (input: {
     title: string;
@@ -288,9 +295,13 @@ export const useAppStore = create<AppState>((set, get) => {
     bootstrap: async () => {
       const adapter = getPlatformAdapter();
       if (!adapter) {
+        const platform = detectPlatform();
         set({
           loading: false,
-          error: 'Native offline database bridge not available in standalone browser preview. Launch via Electron (`npm start`).',
+          error:
+            platform === 'capacitor-android'
+              ? 'MURAIKAL local database bridge failed to initialize.'
+              : 'Native offline database bridge not available in standalone browser preview. Launch via Electron (`npm start`).',
         });
         return;
       }
@@ -302,6 +313,7 @@ export const useAppStore = create<AppState>((set, get) => {
         const snapshot = await adapter.api.getTodaySnapshot(targetDate);
         applyThemeClass(snapshot.settings.theme);
         applyLanguageAttr(snapshot.settings.language);
+        void syncAndroidStatusBar(snapshot.settings.theme);
         set({
           workspace: health.workspace,
           selectedDate: targetDate,
@@ -440,6 +452,7 @@ export const useAppStore = create<AppState>((set, get) => {
         ]);
         applyThemeClass(snapshot.settings.theme);
         applyLanguageAttr(snapshot.settings.language);
+        void syncAndroidStatusBar(snapshot.settings.theme);
         set({
           workspace: nextMode,
           selectedDate: nextDate,
@@ -472,6 +485,7 @@ export const useAppStore = create<AppState>((set, get) => {
     toggleTheme: async () => {
       const nextTheme: ThemeMode = get().theme === 'dark' ? 'light' : 'dark';
       applyThemeClass(nextTheme);
+      void syncAndroidStatusBar(nextTheme);
       set({ theme: nextTheme });
 
       const adapter = getPlatformAdapter();
@@ -483,6 +497,7 @@ export const useAppStore = create<AppState>((set, get) => {
       } catch {
         const prev: ThemeMode = nextTheme === 'dark' ? 'light' : 'dark';
         applyThemeClass(prev);
+        void syncAndroidStatusBar(prev);
         set({ theme: prev });
       }
     },
@@ -502,6 +517,69 @@ export const useAppStore = create<AppState>((set, get) => {
         const prev: LanguageMode = nextLang === 'en' ? 'ta' : 'en';
         applyLanguageAttr(prev);
         set({ language: prev });
+      }
+    },
+
+    completeOnboarding: async ({ name, acknowledgedPolicy }) => {
+      const adapter = getPlatformAdapter();
+      if (!adapter || get().workspace !== 'personal') return;
+      const trimmed = name.trim().slice(0, 60);
+      const patch = {
+        userName: trimmed,
+        onboardingCompleted: true,
+        ...(acknowledgedPolicy
+          ? {
+              privacyPolicyAcceptedVersion: PRIVACY_POLICY_VERSION,
+              privacyPolicyAcceptedAt: nowLocalTimestamp(),
+            }
+          : {}),
+      };
+      try {
+        const settings = await adapter.api.updateSettings(patch);
+        const snap = get().snapshot;
+        if (snap) set({ snapshot: { ...snap, settings }, error: null });
+      } catch (err) {
+        set({ error: err instanceof Error ? err.message : 'Failed to save onboarding settings.' });
+      }
+    },
+
+    skipOnboarding: async () => {
+      const adapter = getPlatformAdapter();
+      if (!adapter || get().workspace !== 'personal') return;
+      try {
+        const settings = await adapter.api.updateSettings({ onboardingCompleted: true });
+        const snap = get().snapshot;
+        if (snap) set({ snapshot: { ...snap, settings }, error: null });
+      } catch (err) {
+        set({ error: err instanceof Error ? err.message : 'Failed to save onboarding state.' });
+      }
+    },
+
+    updateUserName: async (name) => {
+      const adapter = getPlatformAdapter();
+      if (!adapter || get().workspace !== 'personal') return;
+      const trimmed = name.trim().slice(0, 60);
+      try {
+        const settings = await adapter.api.updateSettings({ userName: trimmed });
+        const snap = get().snapshot;
+        if (snap) set({ snapshot: { ...snap, settings }, error: null });
+      } catch (err) {
+        set({ error: err instanceof Error ? err.message : 'Failed to update display name.' });
+      }
+    },
+
+    acknowledgePrivacyPolicy: async () => {
+      const adapter = getPlatformAdapter();
+      if (!adapter) return;
+      try {
+        const settings = await adapter.api.updateSettings({
+          privacyPolicyAcceptedVersion: PRIVACY_POLICY_VERSION,
+          privacyPolicyAcceptedAt: nowLocalTimestamp(),
+        });
+        const snap = get().snapshot;
+        if (snap) set({ snapshot: { ...snap, settings }, error: null });
+      } catch (err) {
+        set({ error: err instanceof Error ? err.message : 'Failed to save policy acknowledgement.' });
       }
     },
 

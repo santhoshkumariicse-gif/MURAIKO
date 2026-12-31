@@ -27,6 +27,9 @@ const DEFAULT_SETTINGS: AppSettings = {
   moveGoalMinutes: 30,
   currency: 'USD',
   weekStartsOn: 0,
+  onboardingCompleted: false,
+  privacyPolicyAcceptedVersion: null,
+  privacyPolicyAcceptedAt: null,
 };
 
 function parseSetting<T>(raw: string | undefined, fallback: T): T {
@@ -53,6 +56,18 @@ export function getSettings(dbManager: DatabaseManager): AppSettings {
     moveGoalMinutes: parseSetting(map.get('moveGoalMinutes'), DEFAULT_SETTINGS.moveGoalMinutes),
     currency: parseSetting(map.get('currency'), DEFAULT_SETTINGS.currency),
     weekStartsOn: parseSetting(map.get('weekStartsOn'), DEFAULT_SETTINGS.weekStartsOn),
+    onboardingCompleted: parseSetting(
+      map.get('onboardingCompleted'),
+      DEFAULT_SETTINGS.onboardingCompleted,
+    ),
+    privacyPolicyAcceptedVersion: parseSetting(
+      map.get('privacyPolicyAcceptedVersion'),
+      DEFAULT_SETTINGS.privacyPolicyAcceptedVersion,
+    ),
+    privacyPolicyAcceptedAt: parseSetting(
+      map.get('privacyPolicyAcceptedAt'),
+      DEFAULT_SETTINGS.privacyPolicyAcceptedAt,
+    ),
   };
 }
 
@@ -67,8 +82,13 @@ export function updateSettings(
     ([, val]) => val !== undefined,
   ) as Array<[keyof AppSettings, unknown]>;
 
-  if (patch.userName !== undefined && patch.userInitials === undefined) {
-    entries.push(['userInitials', getInitials(patch.userName)]);
+  if (patch.userName !== undefined) {
+    const cleanName = patch.userName.trim().slice(0, 60);
+    const idx = entries.findIndex(([k]) => k === 'userName');
+    if (idx !== -1) entries[idx] = ['userName', cleanName];
+    if (patch.userInitials === undefined) {
+      entries.push(['userInitials', getInitials(cleanName)]);
+    }
   }
 
   driver.transaction(() => {

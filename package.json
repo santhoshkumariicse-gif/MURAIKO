@@ -1,13 +1,13 @@
 {
   "name": "muraiko",
-  "productName": "MURAIKO",
+  "productName": "MURAIKAL",
   "version": "0.1.0",
   "private": true,
-  "description": "MURAIKO — Strict offline personal productivity application for Windows and Android",
+  "description": "MURAIKAL — Strict offline personal productivity application for Windows and Android",
   "main": "dist-electron/electron/main.js",
   "build": {
-    "appId": "com.muraiko.app",
-    "productName": "MURAIKO",
+    "appId": "com.muraikal.app",
+    "productName": "MURAIKAL",
     "icon": "assets/brand/muraiko.ico",
     "files": [
       "dist/**/*",
@@ -19,7 +19,9 @@
       "node_modules/better-sqlite3/**"
     ],
     "win": {
-      "target": ["nsis"],
+      "target": [
+        "nsis"
+      ],
       "icon": "assets/brand/muraiko.ico"
     },
     "nsis": {
@@ -28,7 +30,7 @@
       "installerIcon": "assets/brand/muraiko.ico",
       "uninstallerIcon": "assets/brand/muraiko.ico",
       "installerHeaderIcon": "assets/brand/muraiko.ico",
-      "shortcutName": "MURAIKO"
+      "shortcutName": "MURAIKAL"
     }
   },
   "scripts": {
@@ -38,11 +40,20 @@
     "build": "npm run build:renderer && npm run build:electron",
     "start": "npm run build && electron .",
     "electron:smoke": "node scripts/electron-smoke.cjs",
+    "cap:sync": "npm run build:renderer && npx cap sync android",
+    "cap:android": "npx cap open android",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.electron.json --noEmit",
     "test": "vitest run",
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@capacitor-community/sqlite": "8.0.1",
+    "@capacitor/android": "8.7.2",
+    "@capacitor/app": "8.1.3",
+    "@capacitor/core": "8.7.2",
+    "@capacitor/keyboard": "8.0.7",
+    "@capacitor/splash-screen": "8.0.3",
+    "@capacitor/status-bar": "8.0.6",
     "@fontsource/inter": "^5.2.5",
     "@fontsource/noto-sans-tamil": "^6.0.0",
     "better-sqlite3": "^13.2.0",
@@ -54,6 +65,7 @@
     "zustand": "^5.0.5"
   },
   "devDependencies": {
+    "@capacitor/cli": "8.7.2",
     "@tailwindcss/vite": "^4.1.0",
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.3.0",

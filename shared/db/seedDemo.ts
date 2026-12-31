@@ -31,6 +31,18 @@ export function seedDefaultSettings(driver: SyncSqlDriver, userName: string, use
 export function seedPersonalWorkspace(driver: SyncSqlDriver): void {
   driver.transaction(() => {
     seedDefaultSettings(driver, '', 'ME');
+    const ts = nowLocalTimestamp();
+    const personalExtras: Array<[string, unknown]> = [
+      ['onboardingCompleted', false],
+      ['privacyPolicyAcceptedVersion', null],
+      ['privacyPolicyAcceptedAt', null],
+    ];
+    for (const [key, value] of personalExtras) {
+      driver.run(
+        'INSERT OR IGNORE INTO settings (key, value, updated_at) VALUES (?, ?, ?)',
+        [key, JSON.stringify(value), ts],
+      );
+    }
   });
 }
 
@@ -49,6 +61,10 @@ export function seedDemoWorkspace(driver: SyncSqlDriver): void {
   const existing = driver.get<{ cnt: number }>('SELECT COUNT(*) AS cnt FROM tasks');
   if (existing && existing.cnt > 0) {
     seedDefaultSettings(driver, 'Alex', 'AM');
+    driver.run(
+      'INSERT OR IGNORE INTO settings (key, value, updated_at) VALUES (?, ?, ?)',
+      ['onboardingCompleted', JSON.stringify(true), nowLocalTimestamp()],
+    );
     // Idempotently backfill Phase 3 historical Insights records without altering Jan 6 state
     seedDemoHistory(driver);
     return;
@@ -59,6 +75,10 @@ export function seedDemoWorkspace(driver: SyncSqlDriver): void {
 
   driver.transaction(() => {
     seedDefaultSettings(driver, 'Alex', 'AM');
+    driver.run(
+      'INSERT OR IGNORE INTO settings (key, value, updated_at) VALUES (?, ?, ?)',
+      ['onboardingCompleted', JSON.stringify(true), ts],
+    );
 
     // Goals
     const goals = [

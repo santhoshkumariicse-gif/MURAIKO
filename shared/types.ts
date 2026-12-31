@@ -31,6 +31,9 @@ export interface AppSettings {
   moveGoalMinutes: number;
   currency: string;
   weekStartsOn: 0 | 1;
+  onboardingCompleted: boolean;
+  privacyPolicyAcceptedVersion: string | null;
+  privacyPolicyAcceptedAt: string | null;
 }
 
 export interface GoalRecord {
