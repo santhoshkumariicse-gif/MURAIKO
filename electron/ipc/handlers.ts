@@ -12,6 +12,7 @@ import {
   deleteEventInputSchema,
   deleteHabitInputSchema,
   deleteTaskInputSchema,
+  getInsightsSnapshotInputSchema,
   getTodaySnapshotInputSchema,
   logMoveInputSchema,
   rescheduleTaskInputSchema,
@@ -27,6 +28,7 @@ import {
 import type { HealthCheckResult } from '../../shared/types';
 import type { DatabaseManager } from '../db/databaseManager';
 import { getSettings, getTodaySnapshot, updateSettings } from '../services/todayService';
+import { getInsightsSnapshot } from '../services/insightsService';
 import {
   addJournalEntry,
   addTransaction,
@@ -87,6 +89,11 @@ export function registerIpcHandlers(
   ipcMain.handle(IPC_CHANNELS.TODAY_GET_SNAPSHOT, (_event, rawInput: unknown) => {
     const parsed = getTodaySnapshotInputSchema.parse(rawInput);
     return getTodaySnapshot(dbManager, parsed.date);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.INSIGHTS_GET_SNAPSHOT, (_event, rawInput: unknown) => {
+    const parsed = getInsightsSnapshotInputSchema.parse(rawInput);
+    return getInsightsSnapshot(dbManager, parsed.weekAnchorDate, parsed.referenceToday);
   });
 
   ipcMain.handle(IPC_CHANNELS.TASK_CREATE, (_event, rawInput: unknown) => {

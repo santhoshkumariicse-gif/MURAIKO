@@ -4,6 +4,7 @@ import { MobileBottomNav, MobileHeader } from './components/MobileNav';
 import { RoutePlaceholder } from './components/RoutePlaceholder';
 import { UndoToast } from './components/UndoToast';
 import { TodayDashboard } from './features/today/TodayDashboard';
+import { InsightsDashboard } from './features/insights/InsightsDashboard';
 import { useAppStore } from './stores/appStore';
 
 export default function App() {
@@ -13,6 +14,8 @@ export default function App() {
     theme,
     language,
     snapshot,
+    insightsSnapshot,
+    insightsLoading,
     loading,
     error,
     toast,
@@ -20,6 +23,8 @@ export default function App() {
     openModal,
     bootstrap,
     switchWorkspace,
+    shiftInsightsWeek,
+    resetInsightsToCurrentWeek,
     toggleTheme,
     toggleLanguage,
     applyUndo,
@@ -82,6 +87,17 @@ export default function App() {
           </div>
         ) : route === 'today' && snapshot ? (
           <TodayDashboard snapshot={snapshot} language={language} />
+        ) : route === 'insights' && insightsSnapshot ? (
+          <InsightsDashboard
+            snapshot={insightsSnapshot}
+            language={language}
+            onShiftWeek={(d) => void shiftInsightsWeek(d)}
+            onResetCurrentWeek={() => void resetInsightsToCurrentWeek()}
+          />
+        ) : route === 'insights' && insightsLoading ? (
+          <div className="flex h-64 items-center justify-center text-[13px]" style={{ color: 'var(--text-secondary)' }}>
+            MURAIKO…
+          </div>
         ) : route !== 'today' ? (
           <RoutePlaceholder route={route} language={language} onBackToToday={() => setRoute('today')} />
         ) : null}

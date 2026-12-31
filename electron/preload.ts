@@ -13,6 +13,7 @@ const muraikoApi: MuraikoApi = {
   getSettings: () => ipcRenderer.invoke('settings:get'),
   updateSettings: (patch) => ipcRenderer.invoke('settings:update', patch),
   getTodaySnapshot: (date) => ipcRenderer.invoke('today:getSnapshot', { date }),
+  getInsightsSnapshot: (input) => ipcRenderer.invoke('insights:getSnapshot', input),
 
   createTask: (input) => ipcRenderer.invoke('task:create', input),
   updateTask: (input) => ipcRenderer.invoke('task:update', input),

@@ -162,6 +162,11 @@ export const undoInputSchema = z.object({
   token: idSchema,
 });
 
+export const getInsightsSnapshotInputSchema = z.object({
+  weekAnchorDate: isoDateSchema,
+  referenceToday: isoDateSchema,
+});
+
 export const IPC_CHANNELS = {
   APP_HEALTH: 'app:health',
   WORKSPACE_GET: 'workspace:get',
@@ -169,6 +174,7 @@ export const IPC_CHANNELS = {
   SETTINGS_GET: 'settings:get',
   SETTINGS_UPDATE: 'settings:update',
   TODAY_GET_SNAPSHOT: 'today:getSnapshot',
+  INSIGHTS_GET_SNAPSHOT: 'insights:getSnapshot',
   TASK_CREATE: 'task:create',
   TASK_UPDATE: 'task:update',
   TASK_TOGGLE: 'task:toggle',

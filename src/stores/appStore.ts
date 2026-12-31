@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type {
   EventCategory,
   HealthCheckResult,
+  InsightsSnapshot,
   LanguageMode,
   MutationResult,
   RouteId,
@@ -10,7 +11,7 @@ import type {
   UndoDescriptor,
   WorkspaceMode,
 } from '@shared/types';
-import { formatLocalDate } from '@shared/dates';
+import { addDays, formatLocalDate } from '@shared/dates';
 import { DEMO_ANCHOR_DATE } from '@shared/db/seedDemo';
 import { getPlatformAdapter } from '@/platform/getPlatformAdapter';
 
@@ -45,10 +46,13 @@ interface AppState {
   route: RouteId;
   workspace: WorkspaceMode;
   selectedDate: string;
+  insightsAnchorDate: string;
   theme: ThemeMode;
   language: LanguageMode;
   health: HealthCheckResult | null;
   snapshot: TodaySnapshot | null;
+  insightsSnapshot: InsightsSnapshot | null;
+  insightsLoading: boolean;
   loading: boolean;
   error: string | null;
   toast: ActiveToast | null;
@@ -74,6 +78,9 @@ interface AppState {
 
   bootstrap: () => Promise<void>;
   selectDate: (date: string) => Promise<void>;
+  loadInsights: (weekAnchorDate?: string) => Promise<void>;
+  shiftInsightsWeek: (deltaWeeks: number) => Promise<void>;
+  resetInsightsToCurrentWeek: () => Promise<void>;
   switchWorkspace: (mode: WorkspaceMode) => Promise<void>;
   toggleTheme: () => Promise<void>;
   toggleLanguage: () => Promise<void>;
@@ -141,16 +148,24 @@ export const useAppStore = create<AppState>((set, get) => {
     route: 'today',
     workspace: 'personal',
     selectedDate: formatLocalDate(new Date()),
+    insightsAnchorDate: formatLocalDate(new Date()),
     theme: 'dark',
     language: 'en',
     health: null,
     snapshot: null,
+    insightsSnapshot: null,
+    insightsLoading: false,
     loading: false,
     error: null,
     toast: null,
     activeModal: null,
 
-    setRoute: (route) => set({ route }),
+    setRoute: (route) => {
+      set({ route });
+      if (route === 'insights') {
+        void get().loadInsights(get().insightsAnchorDate);
+      }
+    },
     openModal: (activeModal) => set({ activeModal }),
     closeModal: () => set({ activeModal: null }),
 
@@ -198,6 +213,7 @@ export const useAppStore = create<AppState>((set, get) => {
         set({
           workspace: health.workspace,
           selectedDate: targetDate,
+          insightsAnchorDate: targetDate,
           theme: snapshot.settings.theme,
           language: snapshot.settings.language,
           health,
@@ -210,6 +226,38 @@ export const useAppStore = create<AppState>((set, get) => {
           error: err instanceof Error ? err.message : 'Failed to initialize local database.',
         });
       }
+    },
+
+    loadInsights: async (weekAnchorDate) => {
+      const adapter = getPlatformAdapter();
+      if (!adapter) return;
+      const referenceToday =
+        get().workspace === 'demo' ? DEMO_ANCHOR_DATE : formatLocalDate(new Date());
+      const anchor = weekAnchorDate ?? get().insightsAnchorDate ?? referenceToday;
+      set({ insightsLoading: true, insightsAnchorDate: anchor });
+      try {
+        const insightsSnapshot = await adapter.api.getInsightsSnapshot({
+          weekAnchorDate: anchor,
+          referenceToday,
+        });
+        set({ insightsSnapshot, insightsLoading: false, error: null });
+      } catch (err) {
+        set({
+          insightsLoading: false,
+          error: err instanceof Error ? err.message : 'Failed to compute insights.',
+        });
+      }
+    },
+
+    shiftInsightsWeek: async (deltaWeeks) => {
+      const next = addDays(get().insightsAnchorDate, deltaWeeks * 7);
+      await get().loadInsights(next);
+    },
+
+    resetInsightsToCurrentWeek: async () => {
+      const referenceToday =
+        get().workspace === 'demo' ? DEMO_ANCHOR_DATE : formatLocalDate(new Date());
+      await get().loadInsights(referenceToday);
     },
 
     selectDate: async (date) => {
@@ -241,12 +289,17 @@ export const useAppStore = create<AppState>((set, get) => {
         set({
           workspace: nextMode,
           selectedDate: nextDate,
+          insightsAnchorDate: nextDate,
           theme: snapshot.settings.theme,
           language: snapshot.settings.language,
           health,
           snapshot,
+          insightsSnapshot: null,
           loading: false,
         });
+        if (get().route === 'insights') {
+          void get().loadInsights(nextDate);
+        }
       } catch (err) {
         set({
           loading: false,

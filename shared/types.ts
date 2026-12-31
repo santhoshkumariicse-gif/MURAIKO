@@ -161,3 +161,90 @@ export interface HealthCheckResult {
   sqliteVersion: string;
   blockedExternalRequests: number;
 }
+
+export interface InsightsDayBar {
+  date: string;
+  done: number;
+  total: number;
+  percent: number | null;
+  isFuture: boolean;
+  isToday: boolean;
+}
+
+export type LifeAreaKey = 'tasks' | 'habits' | 'move' | 'sleep' | 'goals' | 'journal';
+
+export interface LifeAreaPoint {
+  key: LifeAreaKey;
+  percent: number | null;
+  numerator: number;
+  denominator: number;
+}
+
+export interface TrendWeekPoint {
+  weekStart: string;
+  weekEnd: string;
+  done: number;
+  total: number;
+  percent: number | null;
+  isCurrent: boolean;
+}
+
+export interface ReviewHighlight {
+  id: string;
+  number: '01' | '02' | '03';
+  messageKey: string;
+  messageParams: Record<string, string | number>;
+}
+
+export interface WeeklyBriefSummary {
+  weekStart: string;
+  weekEnd: string;
+  completionPercent: number | null;
+  doneCount: number;
+  totalCount: number;
+  deltaPts: number | null;
+  tasksDone: number;
+  tasksTotal: number;
+  habitLogsDone: number;
+  habitLogsTotal: number;
+  focusSessions: number;
+  focusMinutes: number;
+  avgSleepHours: number | null;
+  sleepNights: number;
+  moveTargetDays: number;
+  elapsedDays: number;
+  journalDays: number;
+  topHabitTitle: string | null;
+  topHabitCount: number;
+  topGoalTitle: string | null;
+  topGoalPercent: number | null;
+}
+
+export interface InsightsSnapshot {
+  workspace: WorkspaceMode;
+  referenceToday: string;
+  weekStart: string;
+  weekEnd: string;
+  isCurrentWeek: boolean;
+  hasAnyData: boolean;
+  futureDaysExcluded: boolean;
+  planCompletion: {
+    done: number;
+    total: number;
+    percent: number | null;
+    deltaVsLastWeekPts: number | null;
+    days: InsightsDayBar[];
+  };
+  lastFullWeek: {
+    weekStart: string;
+    weekEnd: string;
+    done: number;
+    total: number;
+    percent: number | null;
+  };
+  lifeAreas: LifeAreaPoint[];
+  trend: TrendWeekPoint[];
+  highlights: ReviewHighlight[];
+  weeklyBrief: WeeklyBriefSummary;
+  lastFullWeekBrief: WeeklyBriefSummary;
+}

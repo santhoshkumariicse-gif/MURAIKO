@@ -2,6 +2,7 @@ import type {
   AppSettings,
   EventCategory,
   HealthCheckResult,
+  InsightsSnapshot,
   MutationResult,
   TodaySnapshot,
   WorkspaceMode,
@@ -53,6 +54,7 @@ export interface MuraikoApi {
   getSettings(): Promise<AppSettings>;
   updateSettings(patch: Partial<AppSettings>): Promise<AppSettings>;
   getTodaySnapshot(date: string): Promise<TodaySnapshot>;
+  getInsightsSnapshot(input: { weekAnchorDate: string; referenceToday: string }): Promise<InsightsSnapshot>;
 
   createTask(input: {
     date: string;
