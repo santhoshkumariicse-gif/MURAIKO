@@ -2,6 +2,8 @@ import { useEffect } from 'react';
 import { TopNav } from './components/TopNav';
 import { MobileBottomNav, MobileHeader } from './components/MobileNav';
 import { RoutePlaceholder } from './components/RoutePlaceholder';
+import { AboutBrandingView } from './components/AboutBrandingView';
+import { BrandMark } from './components/BrandMark';
 import { UndoToast } from './components/UndoToast';
 import { TodayDashboard } from './features/today/TodayDashboard';
 import { InsightsDashboard } from './features/insights/InsightsDashboard';
@@ -86,8 +88,11 @@ export default function App() {
             </div>
           </div>
         ) : loading && !snapshot ? (
-          <div className="flex h-64 items-center justify-center text-[13px]" style={{ color: 'var(--text-secondary)' }}>
-            MURAIKO…
+          <div
+            className="flex h-full flex-col items-center justify-center gap-3"
+            style={{ backgroundColor: '#0D0B0A' }}
+          >
+            <BrandMark variant="wordmark" size={44} />
           </div>
         ) : route === 'today' && snapshot ? (
           <TodayDashboard snapshot={snapshot} language={language} />
@@ -109,9 +114,11 @@ export default function App() {
         ) : (route === 'insights' && insightsLoading) ||
           (route === 'tasks' && !tasksView) ||
           (route === 'calendar' && !calendarSnapshot) ? (
-          <div className="flex h-64 items-center justify-center text-[13px]" style={{ color: 'var(--text-secondary)' }}>
-            MURAIKO…
+          <div className="flex h-64 items-center justify-center">
+            <BrandMark variant="symbol" size={32} />
           </div>
+        ) : route === 'more' ? (
+          <AboutBrandingView language={language} onBackToToday={() => setRoute('today')} />
         ) : route !== 'today' ? (
           <RoutePlaceholder route={route} language={language} onBackToToday={() => setRoute('today')} />
         ) : null}

@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 16 588 128" fill="none" role="img" aria-label="MURAIKO">
+  <defs>
+    <linearGradient id="mw-orange" x1="22" y1="74" x2="156" y2="188" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F7A13B" />
+      <stop offset="45%" stop-color="#F07638" />
+      <stop offset="100%" stop-color="#E63B22" />
+    </linearGradient>
+    <linearGradient id="mw-silver" x1="108" y1="72" x2="232" y2="184" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="42%" stop-color="#F2F4F7" />
+      <stop offset="100%" stop-color="#B8C1CE" />
+    </linearGradient>
+    <g id="mw-left-ring">
+      <rect x="44" y="78" width="100" height="100" rx="22" transform="rotate(45 94 128)" />
+    </g>
+    <g id="mw-right-ring">
+      <rect x="112" y="78" width="100" height="100" rx="22" transform="rotate(45 162 128)" />
+    </g>
+    <clipPath id="mw-silver-over">
+      <rect x="82" y="128" width="84" height="72" transform="rotate(45 124 164)" />
+    </clipPath>
+    <clipPath id="mw-orange-over">
+      <rect x="92" y="54" width="82" height="72" transform="rotate(45 133 90)" />
+    </clipPath>
+    <mask id="mw-cut-silver">
+      <rect width="256" height="256" fill="white" />
+      <g clip-path="url(#mw-silver-over)">
+        <use href="#mw-right-ring" stroke="black" stroke-width="35" stroke-linejoin="round" />
+      </g>
+    </mask>
+    <mask id="mw-cut-orange">
+      <rect width="256" height="256" fill="white" />
+      <g clip-path="url(#mw-orange-over)">
+        <use href="#mw-left-ring" stroke="black" stroke-width="35" stroke-linejoin="round" />
+      </g>
+    </mask>
+  </defs>
+
+  <g transform="translate(8, 8) scale(0.5625)">
+    <g mask="url(#mw-cut-orange)">
+      <use href="#mw-right-ring" stroke="url(#mw-silver)" stroke-width="26" stroke-linejoin="round" />
+    </g>
+    <g mask="url(#mw-cut-silver)">
+      <use href="#mw-left-ring" stroke="url(#mw-orange)" stroke-width="26" stroke-linejoin="round" />
+    </g>
+    <g clip-path="url(#mw-silver-over)">
+      <use href="#mw-right-ring" stroke="url(#mw-silver)" stroke-width="26" stroke-linejoin="round" />
+    </g>
+    <g clip-path="url(#mw-orange-over)">
+      <use href="#mw-left-ring" stroke="url(#mw-orange)" stroke-width="26" stroke-linejoin="round" />
+    </g>
+  </g>
+
+  <text
+    x="178"
+    y="104"
+    fill="#F2F4F7"
+    font-family="Inter, Segoe UI, -apple-system, BlinkMacSystemFont, sans-serif"
+    font-size="76"
+    font-weight="700"
+    letter-spacing="5"
+  >MURAIKO</text>
+</svg>

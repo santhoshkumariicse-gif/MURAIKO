@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { app, BrowserWindow, session } from 'electron';
 import { DatabaseManager } from './db/databaseManager';
@@ -37,7 +38,16 @@ function installOfflineGuards(): void {
   });
 }
 
+function resolveAppIconPath(): string | undefined {
+  const candidates = [
+    path.join(__dirname, '..', '..', 'assets', 'brand', 'muraiko.ico'),
+    path.join(process.resourcesPath ?? '', 'assets', 'brand', 'muraiko.ico'),
+  ];
+  return candidates.find((p) => fs.existsSync(p));
+}
+
 function createWindow(): BrowserWindow {
+  const iconPath = resolveAppIconPath();
   const win = new BrowserWindow({
     width: 1360,
     height: 860,
@@ -45,6 +55,7 @@ function createWindow(): BrowserWindow {
     minHeight: 640,
     backgroundColor: '#0D0B0A',
     title: 'MURAIKO',
+    icon: iconPath,
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -73,6 +84,9 @@ function createWindow(): BrowserWindow {
 
 app.whenReady().then(() => {
   app.setName('MURAIKO');
+  if (process.platform === 'win32') {
+    app.setAppUserModelId('com.muraiko.app');
+  }
   installOfflineGuards();
 
   // Default to isolated personal DB in %APPDATA%\MURAIKO\

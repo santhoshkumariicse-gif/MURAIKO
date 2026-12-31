@@ -1,9 +1,36 @@
 {
   "name": "muraiko",
+  "productName": "MURAIKO",
   "version": "0.1.0",
   "private": true,
   "description": "MURAIKO — Strict offline personal productivity application for Windows and Android",
   "main": "dist-electron/electron/main.js",
+  "build": {
+    "appId": "com.muraiko.app",
+    "productName": "MURAIKO",
+    "icon": "assets/brand/muraiko.ico",
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*",
+      "assets/brand/muraiko.ico",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "node_modules/better-sqlite3/**"
+    ],
+    "win": {
+      "target": ["nsis"],
+      "icon": "assets/brand/muraiko.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "installerIcon": "assets/brand/muraiko.ico",
+      "uninstallerIcon": "assets/brand/muraiko.ico",
+      "installerHeaderIcon": "assets/brand/muraiko.ico",
+      "shortcutName": "MURAIKO"
+    }
+  },
   "scripts": {
     "dev:renderer": "vite",
     "build:renderer": "vite build",

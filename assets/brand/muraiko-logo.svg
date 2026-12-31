@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none" role="img" aria-label="MURAIKO">
+  <defs>
+    <!-- Left ribbon: warm golden-orange to warm red (brand colors) -->
+    <linearGradient id="mk-orange" x1="22" y1="74" x2="156" y2="188" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F7A13B" />
+      <stop offset="45%" stop-color="#F07638" />
+      <stop offset="100%" stop-color="#E63B22" />
+    </linearGradient>
+
+    <!-- Right ribbon: silver white with subtle metallic tonal shift -->
+    <linearGradient id="mk-silver" x1="108" y1="72" x2="232" y2="184" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="42%" stop-color="#F2F4F7" />
+      <stop offset="100%" stop-color="#B8C1CE" />
+    </linearGradient>
+
+    <!-- Canonical geometry for both interlocking loops -->
+    <g id="mk-left-ring">
+      <rect x="44" y="78" width="100" height="100" rx="22" transform="rotate(45 94 128)" />
+    </g>
+    <g id="mk-right-ring">
+      <rect x="112" y="78" width="100" height="100" rx="22" transform="rotate(45 162 128)" />
+    </g>
+
+    <!-- Clip region where the RIGHT silver ribbon passes OVER the LEFT orange ribbon (lower-center weave) -->
+    <clipPath id="mk-silver-over-clip">
+      <rect x="82" y="128" width="84" height="72" transform="rotate(45 124 164)" />
+    </clipPath>
+
+    <!-- Clip region where the LEFT orange ribbon passes OVER the RIGHT silver ribbon (upper-center weave) -->
+    <clipPath id="mk-orange-over-clip">
+      <rect x="92" y="54" width="82" height="72" transform="rotate(45 133 90)" />
+    </clipPath>
+
+    <!-- Crisp transparent weave-gap cutout around the silver over-pass -->
+    <mask id="mk-cut-under-silver">
+      <rect width="256" height="256" fill="white" />
+      <g clip-path="url(#mk-silver-over-clip)">
+        <use href="#mk-right-ring" stroke="black" stroke-width="35" stroke-linejoin="round" />
+      </g>
+    </mask>
+
+    <!-- Crisp transparent weave-gap cutout around the orange over-pass -->
+    <mask id="mk-cut-under-orange">
+      <rect width="256" height="256" fill="white" />
+      <g clip-path="url(#mk-orange-over-clip)">
+        <use href="#mk-left-ring" stroke="black" stroke-width="35" stroke-linejoin="round" />
+      </g>
+    </mask>
+  </defs>
+
+  <!-- Base silver ring (masked cleanly where orange passes over at top-center) -->
+  <g mask="url(#mk-cut-under-orange)">
+    <use href="#mk-right-ring" stroke="url(#mk-silver)" stroke-width="26" stroke-linejoin="round" />
+  </g>
+
+  <!-- Base orange ring (masked cleanly where silver passes over at bottom-center) -->
+  <g mask="url(#mk-cut-under-silver)">
+    <use href="#mk-left-ring" stroke="url(#mk-orange)" stroke-width="26" stroke-linejoin="round" />
+  </g>
+
+  <!-- Silver OVER-pass re-drawn strictly in bottom-center weave zone -->
+  <g clip-path="url(#mk-silver-over-clip)">
+    <use href="#mk-right-ring" stroke="url(#mk-silver)" stroke-width="26" stroke-linejoin="round" />
+  </g>
+
+  <!-- Orange OVER-pass re-drawn strictly in top-center weave zone -->
+  <g clip-path="url(#mk-orange-over-clip)">
+    <use href="#mk-left-ring" stroke="url(#mk-orange)" stroke-width="26" stroke-linejoin="round" />
+  </g>
+</svg>

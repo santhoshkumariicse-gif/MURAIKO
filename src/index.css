@@ -76,6 +76,19 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.muraiko-brand-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 6px;
+}
+
+html.light .muraiko-brand-chip {
+  background-color: #0d0b0a;
+  padding: 2px;
+}
+
 .muraiko-card {
   background-color: var(--bg-card);
   border: 1px solid var(--border-subtle);
