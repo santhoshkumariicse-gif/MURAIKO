@@ -4,8 +4,15 @@ import { app, BrowserWindow, session } from 'electron';
 import { DatabaseManager } from './db/databaseManager';
 import { resolveAndMigrateUserData } from './db/userDataMigration';
 import { registerIpcHandlers } from './ipc/handlers';
+import {
+  buildStartupErrorHtml,
+  focusExistingWindow,
+  tryInitializeDatabase,
+  type StartupDbFailure,
+} from './startup/startupGuard';
 
 let dbManager: DatabaseManager | null = null;
+let mainWindow: BrowserWindow | null = null;
 let blockedExternalRequests = 0;
 
 function isAllowedOfflineUrl(url: string): boolean {
@@ -83,34 +90,89 @@ function createWindow(): BrowserWindow {
   return win;
 }
 
-app.whenReady().then(() => {
-  app.setName('MURAIKAL');
-  // Safely resolve and migrate pre-rebrand %APPDATA%\MURAIKO data without overwriting or deleting legacy files.
-  const migration = resolveAndMigrateUserData(app.getPath('appData'), 'MURAIKO', 'MURAIKAL');
-  app.setPath('userData', migration.targetDir);
-  if (migration.warnings.length > 0) {
-    for (const w of migration.warnings) {
-      process.stderr.write(`[MURAIKAL userData] ${w}\n`);
-    }
-  }
-  if (process.platform === 'win32') {
-    app.setAppUserModelId('com.muraikal.app');
-  }
-  installOfflineGuards();
-
-  // Default to isolated personal DB in userData directory.
-  // Users can explicitly switch to Demo mode from the TopNav pill.
-  dbManager = new DatabaseManager(app.getPath('userData'), 'personal');
-  registerIpcHandlers(dbManager, () => blockedExternalRequests);
-
-  createWindow();
-
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
-      createWindow();
-    }
+function createErrorWindow(failure: StartupDbFailure): BrowserWindow {
+  const iconPath = resolveAppIconPath();
+  const win = new BrowserWindow({
+    width: 640,
+    height: 460,
+    minWidth: 480,
+    minHeight: 360,
+    backgroundColor: '#0D0B0A',
+    title: 'MURAIKAL — Database Error',
+    icon: iconPath,
+    autoHideMenuBar: true,
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      webSecurity: true,
+      allowRunningInsecureContent: false,
+    },
   });
-});
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  const html = buildStartupErrorHtml(failure);
+  void win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
+  win.on('closed', () => {
+    if (mainWindow === win) mainWindow = null;
+  });
+  return win;
+}
+
+// Enforce single-instance protection (DEF-016) before initializing SQLite or windows.
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    focusExistingWindow(mainWindow);
+  });
+
+  app.whenReady().then(() => {
+    app.setName('MURAIKAL');
+    // Safely resolve and migrate pre-rebrand %APPDATA%\MURAIKO data without overwriting or deleting legacy files.
+    const migration = resolveAndMigrateUserData(app.getPath('appData'), 'MURAIKO', 'MURAIKAL');
+    app.setPath('userData', migration.targetDir);
+    if (migration.warnings.length > 0) {
+      for (const w of migration.warnings) {
+        process.stderr.write(`[MURAIKAL userData] ${w}\n`);
+      }
+    }
+    if (process.platform === 'win32') {
+      app.setAppUserModelId('com.muraikal.app');
+    }
+    installOfflineGuards();
+
+    // Default to isolated personal DB in userData directory.
+    // Never delete or overwrite a failing/corrupted database automatically (DEF-008).
+    const dbInit = tryInitializeDatabase(
+      () => new DatabaseManager(app.getPath('userData'), 'personal'),
+    );
+    if (!dbInit.ok) {
+      process.stderr.write(
+        `[MURAIKAL startup] Database initialization failed (${dbInit.errorCode}): ${dbInit.summary}\n`,
+      );
+      mainWindow = createErrorWindow(dbInit);
+      return;
+    }
+
+    dbManager = dbInit.manager;
+    registerIpcHandlers(dbManager, () => blockedExternalRequests);
+
+    mainWindow = createWindow();
+    mainWindow.on('closed', () => {
+      mainWindow = null;
+    });
+
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) {
+        mainWindow = createWindow();
+        mainWindow.on('closed', () => {
+          mainWindow = null;
+        });
+      }
+    });
+  });
+}
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {

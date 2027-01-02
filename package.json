@@ -40,7 +40,7 @@
     "build": "npm run build:renderer && npm run build:electron",
     "start": "npm run build && electron .",
     "electron:smoke": "node scripts/electron-smoke.cjs",
-    "cap:sync": "npm run build:renderer && npx cap sync android",
+    "cap:sync": "npm run build:renderer && npx cap sync android && node scripts/harden-android-config.cjs",
     "cap:android": "npx cap open android",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.electron.json --noEmit",
     "test": "vitest run",

@@ -183,6 +183,22 @@ describe('First-launch onboarding & Privacy Policy persistence (Windows + Androi
     );
     expect(screen.getByText('1. அறிமுகம்')).toBeTruthy();
     expect(screen.getByText('15. தொடர்பு கொள்ள')).toBeTruthy();
+    expect(screen.getByText(/USE_BIOMETRIC/)).toBeTruthy();
+    expect(screen.getByText(/USE_FINGERPRINT/)).toBeTruthy();
+  });
+
+  it('discloses transitive biometric permissions accurately in English Privacy Policy (DEF-023)', () => {
+    render(
+      <PrivacyPolicyView
+        language="en"
+        acceptedVersion={PRIVACY_POLICY_VERSION}
+        acceptedAt="2026-12-31T15:00:00"
+        onBack={() => {}}
+      />,
+    );
+    expect(screen.getByText(/USE_BIOMETRIC/)).toBeTruthy();
+    expect(screen.getByText(/USE_FINGERPRINT/)).toBeTruthy();
+    expect(screen.getByText(/androidx\.biometric:1\.1\.0/)).toBeTruthy();
   });
 
   it('trims whitespace-only names to empty string and detects outdated policy versions', () => {

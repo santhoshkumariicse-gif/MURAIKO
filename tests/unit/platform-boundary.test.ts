@@ -90,4 +90,13 @@ describe('Phase 5A platform boundary and offline Android config', () => {
     expect(cfg.server?.androidScheme).toBe('https');
     expect(cfg.android?.allowMixedContent).toBe(false);
   });
+
+  it('hardens generated Android config.xml against wildcard origin access (DEF-018)', () => {
+    const configXml = fs.readFileSync(
+      path.join(ROOT, 'android/app/src/main/res/xml/config.xml'),
+      'utf8',
+    );
+    expect(configXml).not.toMatch(/<access\s+origin="\*"/i);
+    expect(configXml).toContain('<access origin="https://localhost" />');
+  });
 });

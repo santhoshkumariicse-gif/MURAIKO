@@ -62,7 +62,7 @@ const SECTIONS_EN: PolicySection[] = [
   {
     title: '8. Notifications and Device Permissions',
     body: [
-      'The current Android build requests zero runtime device permissions (no Internet, camera, contacts, microphone, location, or external storage access). Persistent reminder notifications are not implemented in this version; if added in a future release, this policy will be updated.',
+      'The current Android build requests zero runtime (prompted) device permissions — no Internet, camera, contacts, microphone, location, or external storage access. Note: the merged Android manifest includes two normal (install-time, non-prompting) permissions — android.permission.USE_BIOMETRIC and android.permission.USE_FINGERPRINT — merged transitively by the local @capacitor-community/sqlite plugin via androidx.biometric:1.1.0. MURAIKAL does not invoke biometric authentication APIs. Persistent reminder notifications are not implemented in this version; if added in a future release, this policy will be updated.',
     ],
   },
   {
@@ -164,7 +164,7 @@ const SECTIONS_TA: PolicySection[] = [
   {
     title: '8. அறிவிப்புகள் & சாதன அனுமதிகள்',
     body: [
-      'தற்போதைய Android பதிப்பு எந்தச் சாதன அனுமதியையும் (இணையம், கேமரா, தொடர்புகள், மைக்ரோஃபோன், இருப்பிடம், வெளிப்புற சேமிப்பகம்) கோருவதில்லை. நினைவூட்டல் அறிவிப்புகள் (notifications) இந்தப் பதிப்பில் இன்னும் இணைக்கப்படவில்லை.',
+      'தற்போதைய Android பதிப்பு பயனரிடம் கேட்கும் (runtime) சாதன அனுமதிகளை — இணையம், கேமரா, தொடர்புகள், மைக்ரோஃபோன், இருப்பிடம், வெளிப்புற சேமிப்பகம் — எதுவும் கோருவதில்லை. குறிப்பு: @capacitor-community/sqlite நூலகத்தின் androidx.biometric:1.1.0 சார்பு காரணமாக, android.permission.USE_BIOMETRIC மற்றும் android.permission.USE_FINGERPRINT ஆகிய இரண்டு சாதாரண (install-time) அனுமதிகள் merged manifest-ல் தானாகச் சேர்க்கப்படுகின்றன; MURAIKAL எந்த biometric வசதியையும் இயக்குவதில்லை. நினைவூட்டல் அறிவிப்புகள் (notifications) இந்தப் பதிப்பில் இன்னும் இணைக்கப்படவில்லை.',
     ],
   },
   {

@@ -10,6 +10,7 @@ build/
 # Android / Capacitor (future Phase 8)
 android/app/build/
 android/.gradle/
+android/.idea/
 android/local.properties
 
 # Local databases & test artifacts

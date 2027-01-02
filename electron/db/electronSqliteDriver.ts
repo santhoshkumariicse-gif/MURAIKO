@@ -7,13 +7,26 @@ import type { SqlParam, SyncSqlDriver } from '../../shared/platform/adapter';
  */
 export class ElectronSqliteDriver implements SyncSqlDriver {
   private readonly db: Database.Database;
+  private closed = false;
 
   constructor(filePath: string) {
-    this.db = new Database(filePath);
-    this.db.pragma('journal_mode = WAL');
-    this.db.pragma('foreign_keys = ON');
-    this.db.pragma('busy_timeout = 5000');
-    this.db.pragma('synchronous = NORMAL');
+    const db = new Database(filePath);
+    try {
+      db.pragma('journal_mode = WAL');
+      db.pragma('foreign_keys = ON');
+      db.pragma('busy_timeout = 5000');
+      db.pragma('synchronous = NORMAL');
+    } catch (err) {
+      // Ensure partially initialized handles are always released on Windows (no EBUSY leak)
+      // while preserving the original SQLite initialization error.
+      try {
+        db.close();
+      } catch {
+        // Ignore secondary close errors so the root cause error is never masked.
+      }
+      throw err;
+    }
+    this.db = db;
   }
 
   getSqliteVersion(): string {
@@ -46,6 +59,8 @@ export class ElectronSqliteDriver implements SyncSqlDriver {
   }
 
   close(): void {
+    if (this.closed) return;
+    this.closed = true;
     this.db.close();
   }
 }
