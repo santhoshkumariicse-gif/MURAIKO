@@ -58,11 +58,11 @@ jobs:
       - name: Production build
         run: npm run build
 
-      - name: Automated unit & SQLite integration tests
-        run: npm test
-
       - name: Sync Capacitor Android project
         run: npx cap sync android
+
+      - name: Automated unit & SQLite integration tests
+        run: npm test
 
       - name: Build Android Debug APK
         working-directory: android
